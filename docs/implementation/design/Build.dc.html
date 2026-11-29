@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PharmAlign · Build rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F7F4}
+*{box-sizing:border-box}
+.pa{font-family:'Inter',system-ui,sans-serif;color:#10201C;font-size:14.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+.card{background:#FFFFFF;border:1px solid #E7E6E1;border-radius:16px}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.rule{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid #EFEEE9}
+.rule:first-of-type{border-top:none}
+.n{width:28px;height:28px;border-radius:50%;background:#EAF3F0;color:#0A5A4D;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center}
+.rule b{display:block;font-weight:600;margin-bottom:2px}
+.rule p{margin:0;color:#4D5A56}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;background:#F4F4F0;border-radius:5px;padding:1px 5px;color:#10201C}
+.tok{display:grid;grid-template-columns:22px 150px 90px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-top:1px solid #EFEEE9;font-size:13.5px}
+.sw{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(16,32,28,.12)}
+.zone{position:absolute;border-radius:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:12.5px;line-height:1.35;padding:8px}
+</style>
+</helmet>
+<div class="pa" style="min-height:100vh;padding:56px 64px 72px;display:flex;flex-direction:column;gap:36px">
+
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:40px;align-items:end">
+    <div>
+      <p class="lbl" style="margin:0 0 10px">For whoever builds this</p>
+      <h1 class="serif" style="margin:0;font-size:52px;line-height:1.02">Build rules.</h1>
+    </div>
+    <p style="margin:0;color:#4D5A56">Follow these and the screens come out exactly like the boards. Most changes are new values in <code>web/src/styles/tokens.css</code> and <code>shell.css</code>. No API changes.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start">
+
+    <!-- Shell anatomy -->
+    <section class="card" style="padding:28px;display:flex;flex-direction:column;gap:18px">
+      <span class="lbl">Where things scroll</span>
+      <div style="position:relative;height:380px;border-radius:12px;background:#F4F4F0;border:1px solid #E7E6E1;overflow:hidden" role="img" aria-label="App shell: fixed top bar, side nav with its own scroll, main area as the only page scroll, drawer with fixed header and footer">
+        <div class="zone" style="left:8px;right:8px;top:8px;height:44px;background:#FFFFFF;border:1px solid #E7E6E1;flex-direction:row;gap:8px"><b>Top bar · 64px</b><span style="color:#6B7672">never scrolls</span></div>
+        <div class="zone" style="left:8px;top:60px;bottom:8px;width:120px;background:#FFFFFF;border:1px solid #E7E6E1"><b>Side nav<br>232px</b><span style="color:#6B7672">own scroll,<br>bar hidden</span></div>
+        <div class="zone" style="left:136px;right:196px;top:60px;bottom:8px;background:#EAF3F0;border:1.5px solid #0B6B5C;color:#0A5A4D"><b style="font-size:14px">Main</b><span>the only page scroll</span><span class="mono" style="margin-top:6px">overflow-y:auto<br>scrollbar-gutter:stable</span></div>
+        <div class="zone" style="right:8px;top:60px;bottom:8px;width:180px;background:#FFFFFF;border:1px solid #E7E6E1;padding:0;justify-content:stretch;align-items:stretch">
+          <span style="padding:10px;border-bottom:1px solid #EFEEE9"><b>Drawer header</b></span>
+          <span style="flex:1;display:flex;flex-direction:column;justify-content:center;background:#FBF1E4;color:#7A4506">Body scrolls<br>on its own</span>
+          <span style="padding:10px;border-top:1px solid #EFEEE9"><b>Footer pinned</b></span>
+        </div>
+      </div>
+      <p style="margin:0;color:#4D5A56;font-size:13.5px">The page never scrolls as a whole: <code>body</code> is <code>overflow:hidden</code>, the shell is <code>height:100dvh</code>. Only two things may scroll inside Main: the Ask drawer body and the signing panel body. Nothing else gets an <code>overflow</code>.</p>
+    </section>
+
+    <!-- Tokens -->
+    <section class="card" style="padding:28px;display:flex;flex-direction:column;gap:6px">
+      <span class="lbl" style="margin-bottom:8px">New values for existing tokens</span>
+      <div class="tok"><span class="sw" style="background:#F7F7F4"></span><code>--bg</code><span class="mono">#F7F7F4</span><span style="color:#6B7672">warmer paper (was #f3f5f7)</span></div>
+      <div class="tok"><span class="sw" style="background:#E7E6E1"></span><code>--line</code><span class="mono">#E7E6E1</span><span style="color:#6B7672">every hairline</span></div>
+      <div class="tok"><span class="sw" style="background:#10201C"></span><code>--ink</code><span class="mono">#10201C</span><span style="color:#6B7672">text; --ink-2 #4D5A56, --ink-3 #6B7672</span></div>
+      <div class="tok"><span class="sw" style="background:#0B6B5C"></span><code>--accent</code><span class="mono">#0B6B5C</span><span style="color:#6B7672">one primary per screen; soft #EAF3F0</span></div>
+      <div class="tok"><span class="sw" style="background:#C77A0E"></span><code>--look</code><span class="mono">#C77A0E</span><span style="color:#6B7672">needs a look; soft #FBF1E4</span></div>
+      <div class="tok"><span class="sw" style="background:#B3261E"></span><code>--held</code><span class="mono">#B3261E</span><span style="color:#6B7672">held or risk; soft #FCEBE9</span></div>
+      <div class="tok"><span class="sw" style="background:#1E7A4C"></span><code>--pass</code><span class="mono">#1E7A4C</span><span style="color:#6B7672">passed; soft #E9F5EE</span></div>
+      <div class="tok"><span class="sw" style="background:#FFF0B3"></span><code>--highlight</code><span class="mono">#FFF0B3</span><span style="color:#6B7672">new: the quote the AI used</span></div>
+      <div class="tok"><span></span><code>--font-ui</code><span class="mono">Inter</span><span style="color:#6B7672">new --font-display: Instrument Serif</span></div>
+      <div class="tok"><span></span><code>radius</code><span class="mono">16 · 12 · 999</span><span style="color:#6B7672">cards · buttons and inputs · chips</span></div>
+    </section>
+  </div>
+
+  <!-- Rules -->
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start">
+    <section class="card" style="padding:12px 28px">
+      <div class="rule"><span class="n">1</span><div><b>One scroll per pane</b><p>Main is the scroll container. Never put <code>overflow</code> on a card, list or wrapper inside it. That breaks <code>position:sticky</code> on the right rails and creates a second scrollbar.</p></div></div>
+      <div class="rule"><span class="n">2</span><div><b>Grid for rows, never flex-wrap</b><p>Rows use fixed tracks so columns line up and never jump to a new line. Queue: <code>10px 1fr 168px 150px 120px 30px</code>. Two-pane pages: <code>1fr 320px</code> or <code>440px 1fr</code>.</p></div></div>
+      <div class="rule"><span class="n">3</span><div><b>Every text cell gets <code>min-width:0</code></b><p>Without it a long name pushes the grid wider than the screen and a horizontal scrollbar appears. The page must never scroll sideways.</p></div></div>
+      <div class="rule"><span class="n">4</span><div><b>Long text has one fixed rule</b><p>Names: one line, ellipsis, full text in <code>title</code>. Descriptions: two lines, clamped. Codes, doses and values: never wrap (<code>500&nbsp;mg</code>, <code>30&nbsp;°C&nbsp;/&nbsp;65%&nbsp;RH</code> with non-breaking spaces). Law quotes wrap normally.</p></div></div>
+      <div class="rule"><span class="n">5</span><div><b>Text boxes grow, then scroll</b><p><code>field-sizing:content</code>, at least 2 lines, at most 168px, then they scroll inside. No resize handle. Text must never be cut off.</p></div></div>
+      <div class="rule"><span class="n">6</span><div><b>Panels with a main button pin it</b><p>Signing panel: sticky, <code>max-height</code> of the visible area, body scrolls, footer with “Sign” always visible. Same for the Ask drawer input.</p></div></div>
+    </section>
+    <section class="card" style="padding:12px 28px">
+      <div class="rule"><span class="n">7</span><div><b>Design size is 1440 × 900</b><p>Check at 1280 × 800 and 1920 × 1080, browser zoom 100%. From 1280 to 1439: Main padding 24px, rails 280px. Below 1280: side nav shrinks to 72px icons.</p></div></div>
+      <div class="rule"><span class="n">8</span><div><b>Overlays lock the page</b><p>While the drawer is open, Main stops scrolling. Esc closes. Reuse <code>Drawer.tsx</code> and <code>useFocusTrap</code>. Width <code>min(620px, 100%)</code>.</p></div></div>
+      <div class="rule"><span class="n">9</span><div><b>Self-host the fonts</b><p>Expo Wi-Fi is unreliable. Use <code>@fontsource</code> for Inter, Instrument Serif and IBM Plex Sans Arabic, as the app already does for Plex. <code>font-display:swap</code>.</p></div></div>
+      <div class="rule"><span class="n">10</span><div><b>Numbers line up</b><p><code>font-variant-numeric:tabular-nums</code> on counts, tables and the pipeline only, not on body text.</p></div></div>
+      <div class="rule"><span class="n">11</span><div><b>Motion is fades only</b><p>Transition colour, border and shadow, 200ms. Nothing slides or bounces. Respect <code>prefers-reduced-motion</code>.</p></div></div>
+      <div class="rule"><span class="n">12</span><div><b>Test the ugly cases</b><p>0 rows, 1 row, 50 rows, a 120-character medicine name, an Arabic-only value, a slow agent (keep the existing skeletons, same size as the final content so nothing jumps).</p></div></div>
+    </section>
+  </div>
+
+  <section class="card" style="padding:24px 28px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start">
+    <span class="lbl" style="padding-top:2px">Reuse, don’t rebuild</span>
+    <p style="margin:0;color:#4D5A56"><code>Panel</code> → cards · <code>StatusPill</code> → chips · <code>Tabs</code> → case tabs · <code>Drawer</code> → Ask · <code>GuardList</code> → “Before you can promote” · <code>EvidenceQuote</code> → highlighted quote · <code>FingerprintNote</code> → small fingerprint line · <code>Skeleton</code> → loading. Restyle these; keep their props and API calls as they are.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+/* Signing page (module 10). Classes are prefixed sg-. */
+.sg-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+.sg-main { min-width: 0; }
+.sg-pkg { min-width: 0; padding: 36px 40px; display: flex; flex-direction: column; gap: 28px; border-radius: 20px; }
+.sg-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sg-rec { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-soft); }
+.sg-rec-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.sg-rec-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; }
+.sg-rec-text p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sg-rec-text strong { overflow-wrap: anywhere; }
+.sg-sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sg-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.sg-sec-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sg-tally { font-size: 13px; font-weight: 500; color: var(--pass-ink); }
+.sg-none { margin: 0; }
+.sg-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sg-tiles > li { min-width: 0; }
+.sg-tile { display: flex; align-items: flex-start; height: 100%; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--ink); text-decoration: none; min-width: 0; transition: border-color 0.2s, background 0.2s; }
+.sg-tile:hover { border-color: var(--line-strong); color: var(--ink); }
+.sg-tile-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--on-accent); background: var(--pass); }
+.sg-tile-waived { background: var(--look-soft); border-color: var(--look-line); }
+.sg-tile-waived .sg-tile-ic { background: var(--look); }
+.sg-tile-look { background: var(--held-soft); border-color: var(--held-line); }
+.sg-tile-look .sg-tile-ic { background: var(--held); }
+.sg-tile-text { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+/* A check name can take two lines before it is cut, so tiles in a row read in full. */
+.sg-tile-name { font-size: 13.5px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sg-tile-note { font-size: 12px; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sg-waivers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sg-waivers li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sg-waiver-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13.5px; }
+.sg-warn { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 14px; background: var(--look-soft); color: var(--look-ink); font-size: 14px; }
+.sg-warn > svg { flex: none; margin-top: 2px; }
+.sg-warn-held { background: var(--held-soft); color: var(--held-ink); }
+
+/* Decision panel: sticky, body scrolls only when it can't fit, footer always visible (build rule 6). */
+.sg-panel { position: sticky; top: 0; max-height: calc(100dvh - var(--topbar-h) - 88px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 18px 40px -24px rgba(16, 32, 28, 0.22); overflow: hidden; min-width: 0; }
+.sg-panel-skel { padding: 24px; }
+.sg-panel-title { margin: 0; padding: 22px 24px 0; font-size: 26px; line-height: 1.1; flex: none; }
+.sg-panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.sg-panel-foot { flex: none; border-top: 1px solid var(--line-soft); padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); }
+.sg-group { display: flex; flex-direction: column; gap: 8px; }
+.sg-group-label { font-size: 13px; color: var(--ink-3); }
+.sg-hint { font-size: 12.5px; color: var(--accent-ink); }
+.sg-seg { display: flex; background: var(--sunken); border-radius: 12px; padding: 4px; gap: 2px; }
+.sg-seg-item { position: relative; flex: 1 1 0; min-width: 0; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; color: var(--ink-3); cursor: pointer; transition: background 0.2s, color 0.2s; white-space: nowrap; }
+.sg-seg-item input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.sg-seg-item.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 32, 28, 0.08); }
+.sg-seg-item.off { opacity: 0.5; cursor: not-allowed; }
+.sg-seg-item.off input { cursor: not-allowed; }
+.sg-seg-item:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sg-foreign { padding: 14px; border-radius: 14px; background: var(--look-soft); }
+.sg-guardline { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; }
+.sg-guardline svg { flex: none; margin-top: 3px; }
+.sg-guardline.ok { color: var(--pass-ink); }
+.sg-guardline.bad { color: var(--held-ink); }
+.sg-sign.btn { width: 100%; height: 52px; font-size: 16px; border-radius: 14px; }
+.sg-foot-note { margin: 0; font-size: 12.5px; color: var(--ink-3); text-align: center; }
+@media (max-width: 1100px) {
+  .sg-grid { grid-template-columns: minmax(0, 1fr); }
+  .sg-panel { position: static; max-height: none; }
+}
+@media (max-width: 1279px) { .sg-grid { grid-template-columns: minmax(0, 1fr) 320px; } .sg-pkg { padding: 28px; } }
+@media (max-width: 1100px) { .sg-grid { grid-template-columns: minmax(0, 1fr); } }

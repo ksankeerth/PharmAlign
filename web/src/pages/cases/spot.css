@@ -1,0 +1,107 @@
+/* Spot checks page. Classes prefixed sp-. Tokens only. */
+.sp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 1100px) {
+  .sp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sp-card {
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.sp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sp-top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sp-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.sp-question {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+}
+.sp-kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 14px;
+  margin: 0;
+}
+.sp-kv dd {
+  margin: 0;
+  min-width: 0;
+}
+.sp-source {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sp-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 16px;
+  margin-top: auto;
+}
+.sp-foot-note {
+  margin-left: auto;
+  min-width: 0;
+}
+.sp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.sp-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sp-done {
+  overflow: hidden;
+}
+.sp-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-name-main {
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.sp-link {
+  color: var(--ink);
+}
+.sp-link:hover {
+  color: var(--accent);
+}

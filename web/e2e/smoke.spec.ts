@@ -52,11 +52,11 @@ test("the shell works at 768 px without horizontal scroll, and in dark mode", as
 
 test("switching person changes the navigation", async ({ page }) => {
   await page.goto("/cases?as=p-alex");
-  await expect(page.getByRole("link", { name: "Case queue" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cases", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /View as/ }).click();
   await page.getByRole("menuitemradio", { name: /Jordan Lee/ }).click();
   await expect(page.getByRole("link", { name: "Setup tracker" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Case queue" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Cases", exact: true })).toHaveCount(0);
 });
 
 test("screenshot of the shell", async ({ page }) => {

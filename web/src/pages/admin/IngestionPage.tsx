@@ -80,7 +80,7 @@ export default function IngestionPage() {
   const active = job.data && (job.data.status === "running" || job.data.status === "queued");
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => job.reload(), 1000);
+    const t = setInterval(() => job.refresh(), 1000);
     return () => clearInterval(t);
   }, [active, job]);
 

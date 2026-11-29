@@ -1,52 +1,94 @@
 // Case reconstruction index: pick a case, then read exactly what the saved records say.
+// The search runs in the browser over the loaded cases (the list has no search parameter).
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, type CaseSummary } from "../../api";
-import { CaseStatusPill, PageHeader, Callout, type Column, EmptyState, ErrorState, Field, Pill, TextInput, Panel, Table } from "../../components";
+import { api } from "../../api";
+import { ButtonLink, Callout, CaseStatusPill, EmptyState, ErrorState, Icon, PageHeader, Skeleton } from "../../components";
 import { useApi } from "../../hooks/useApi";
-import { formatDateTime } from "../../lib/format";
-import { humanize } from "../../lib/labels";
-import "./audit.css";
+import { formatDate } from "../../lib/format";
+import { CASE_STATUS_LABEL, humanize } from "../../lib/labels";
+import "./reconstruct.css";
+
+const COLS = "110px minmax(0, 1fr) 130px 80px 100px 150px";
 
 export default function ReconstructionIndexPage() {
-  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const cases = useApi(() => api.listCases({ limit: 200 }), []);
   const meds = useApi(() => api.listMedicines({ limit: 200 }), []);
-  const medName = useMemo(() => new Map((meds.data?.items ?? []).map((m) => [m.id, m.name])), [meds.data]);
+  const medLabel = useMemo(() => new Map((meds.data?.items ?? []).map((m) => [m.id, [m.name, m.strength, m.form].filter(Boolean).join(" ")])), [meds.data]);
+  const label = (id: string) => medLabel.get(id) ?? id;
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return (cases.data?.items ?? []).filter((c) => !needle || `${c.id} ${medName.get(c.medicine_id) ?? ""} ${c.case_type} ${c.status}`.toLowerCase().includes(needle));
-  }, [cases.data, q, medName]);
-
-  const columns: Column<CaseSummary>[] = [
-    { key: "id", header: "Case", render: (r) => <code>{r.id}</code>, sort: (r) => r.id },
-    { key: "med", header: "Medicine", render: (r) => medName.get(r.medicine_id) ?? r.medicine_id, sort: (r) => medName.get(r.medicine_id) ?? r.medicine_id },
-    { key: "type", header: "Type", render: (r) => humanize(r.case_type), hideBelow: 900 },
-    { key: "status", header: "Status", render: (r) => <CaseStatusPill status={r.status} size="sm" />, sort: (r) => r.status },
-    { key: "env", header: "Environment", render: (r) => <Pill tone="neutral" size="sm">{humanize(r.environment)}</Pill>, hideBelow: 1000 },
-    { key: "seq", header: "Sequence", render: (r) => r.sequence, align: "right", hideBelow: 900 },
-    { key: "created", header: "Opened", render: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at, hideBelow: 1100 },
-  ];
+    return (cases.data?.items ?? []).filter((c) => !needle || `${c.id} ${label(c.medicine_id)} ${humanize(c.case_type)} ${c.status} ${CASE_STATUS_LABEL[c.status]}`.toLowerCase().includes(needle));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cases.data, q, medLabel]);
 
   return (
-    <div className="stack">
-      <PageHeader title="Case reconstruction" subtitle="Pick a case to read everything that happened to it, in order, from the saved records." />
-      <Callout tone="accent" title="Saved records only">
-        Reconstruction reads what was stored at the time. It does not re-run any check, agent or rule, so it cannot change the outcome or the log.
-      </Callout>
-      <Panel title={`Cases${cases.data ? ` (${rows.length})` : ""}`} padded={Boolean(cases.error)} actions={undefined}>
+    <>
+      <PageHeader
+        title="Case reconstruction"
+        subtitle="Pick a case to read everything that happened to it, in order, from the saved records."
+        actions={
+          <label className="search-field rc-search">
+            <Icon name="search" size={16} />
+            <span className="visually-hidden">Find a case</span>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Case, medicine or status" />
+          </label>
+        }
+      />
+      <div className="rc-page">
+        <Callout tone="accent" icon="clock">
+          Reconstruction reads only what was stored at the time. It never re-runs a check, an agent or a rule, so it cannot change the outcome or the log.
+        </Callout>
         {cases.error ? (
-          <ErrorState error={cases.error} onRetry={cases.reload} />
+          <div className="card rc-pad">
+            <ErrorState error={cases.error} onRetry={cases.reload} />
+          </div>
         ) : (
-          <>
-            <div style={{ padding: "var(--sp-3) var(--sp-4)", maxWidth: 380 }}>
-              <Field label="Find a case">{(id) => <TextInput id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Case number, medicine or status" />}</Field>
+          <section className="card rc-card" aria-label="Cases">
+            <div className="tbl" role="table" aria-label="Cases" style={{ ["--tbl-cols" as string]: COLS }}>
+              <div className="tbl-head" role="row">
+                <span role="columnheader">Case</span>
+                <span role="columnheader">Medicine</span>
+                <span role="columnheader">Status</span>
+                <span role="columnheader">Sequence</span>
+                <span role="columnheader">Opened</span>
+                <span role="columnheader">
+                  <span className="visually-hidden">Reconstruct</span>
+                </span>
+              </div>
+              {!cases.data ? (
+                Array.from({ length: 5 }, (_, i) => (
+                  <div key={i} className="tbl-row rc-skel">
+                    <Skeleton height={14} />
+                  </div>
+                ))
+              ) : rows.length === 0 ? (
+                <div className="rc-empty">
+                  <EmptyState title="No case matches">{q ? "Try a case number, a medicine or a status." : "No cases yet."}</EmptyState>
+                </div>
+              ) : (
+                rows.map((c) => (
+                  <div className="tbl-row hov" role="row" key={c.id}>
+                    <span role="cell" className="mono rc-code truncate">{c.id}</span>
+                    <span role="cell" className="rc-cell">
+                      <span className="truncate rc-name" title={label(c.medicine_id)}>{label(c.medicine_id)}</span>
+                      <span className="truncate sub">{humanize(c.case_type)}</span>
+                    </span>
+                    <span role="cell"><CaseStatusPill status={c.status} size="sm" /></span>
+                    <span role="cell">{c.sequence}</span>
+                    <span role="cell" className="sub nowrap">{formatDate(c.created_at)}</span>
+                    <span role="cell">
+                      <ButtonLink to={`/audit/cases/${c.id}`} size="sm" variant="ghost" icon="history" aria-label={`Reconstruct ${c.id}`}>
+                        Reconstruct
+                      </ButtonLink>
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
-            <Table caption="Cases" rows={cases.data ? rows : undefined} loading={cases.loading && !cases.data} rowKey={(r) => r.id} columns={columns} onRowClick={(r) => navigate(`/audit/cases/${r.id}`)} dense initialSort={{ key: "id", dir: "asc" }} empty={<EmptyState title="No case matches" />} />
-          </>
+          </section>
         )}
-      </Panel>
-    </div>
+      </div>
+    </>
   );
 }

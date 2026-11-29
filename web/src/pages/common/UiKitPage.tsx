@@ -186,7 +186,7 @@ export default function UiKitPage() {
             rows={[
               { id: "CASE-1042", s: "In review", n: 3 },
               { id: "CASE-1043", s: "In review", n: 1 },
-              { id: "CASE-1044", s: "Awaiting signature", n: 0 },
+              { id: "CASE-1044", s: "To be signed", n: 0 },
             ]}
             rowKey={(r) => r.id}
             dense

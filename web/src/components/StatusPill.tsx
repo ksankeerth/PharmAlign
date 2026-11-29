@@ -30,10 +30,13 @@ export interface PillProps {
   spin?: boolean;
 }
 
+/** A chip: soft fill, a dot in the signal colour, and the words (never colour alone).
+ *  `icon` is kept for callers; only a spinning icon (work in progress) is drawn, as
+ *  the design shows a dot everywhere else. */
 export function Pill({ tone, icon, children, title, size = "md", spin }: PillProps) {
   return (
-    <span className={`pill pill-${tone} pill-${size}`} title={title}>
-      {icon ? <Icon name={icon} size={size === "sm" ? 12 : 13} spin={spin} /> : null}
+    <span className={`pill pill-${tone} pill-${size}`} title={title ?? (typeof children === "string" ? children : undefined)}>
+      {icon && spin ? <Icon name={icon} size={size === "sm" ? 12 : 13} spin /> : <span className="pill-dot" aria-hidden="true" />}
       <span>{children}</span>
     </span>
   );

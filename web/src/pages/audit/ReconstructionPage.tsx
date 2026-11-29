@@ -9,9 +9,9 @@ import { ButtonLink, Callout, CaseStatusPill, Checkbox, type Column, EmptyState,
 import { useApi } from "../../hooks/useApi";
 import { formatDateTime } from "../../lib/format";
 import { CHECK_STATUS_LABEL, humanize, RECOMMENDATION_LABEL, ROLE_LABEL } from "../../lib/labels";
-import { ActorChip, type ActorType, usePeopleNames } from "./actors";
+import { ACTOR_LABEL, type ActorType, usePeopleNames } from "./actors";
 import { changesOf } from "./AuditLogPage";
-import "./audit.css";
+import "./reconstruct.css";
 
 type Kind = "run" | "check" | "gate" | "recommendation" | "review" | "question" | "decision" | "proposal";
 const KIND_LABEL: Record<Kind, string> = {
@@ -125,7 +125,7 @@ function CheckRecord({ c, trace }: { c: CheckDetail; trace?: CheckTrace }) {
   const gates = trace?.gate_decisions ?? [];
   const refused = gates.filter((g) => !g.allowed).length;
   return (
-    <details className="recon-details">
+    <details className="rc-details">
       <summary>
         <code>{c.check_id}</code>
         <strong>{c.name}</strong>
@@ -134,7 +134,7 @@ function CheckRecord({ c, trace }: { c: CheckDetail; trace?: CheckTrace }) {
         {refused ? <Pill tone="held" icon="shield" size="sm">{refused} gate refusal{refused === 1 ? "" : "s"}</Pill> : null}
         <span className="muted small">Attempt {c.attempt}, generation {c.generation}</span>
       </summary>
-      <div className="recon-details-body">
+      <div className="rc-details-body">
         <KeyValue
           columns={2}
           items={[
@@ -210,7 +210,7 @@ function CheckRecord({ c, trace }: { c: CheckDetail; trace?: CheckTrace }) {
                   <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                     {gates.map((g, i) => (
                       <li key={i} className="small">
-                        <span className={g.allowed ? "gate-allowed" : "gate-refused"}>{g.allowed ? "Allowed" : "Refused"}</span> at {humanize(g.checkpoint).toLowerCase()} by <code>{g.rule}</code>
+                        <span className={g.allowed ? "rc-gate-allowed" : "rc-gate-refused"}>{g.allowed ? "Allowed" : "Refused"}</span> at {humanize(g.checkpoint).toLowerCase()} by <code>{g.rule}</code>
                         {g.detail ? <span className="muted"> - {g.detail}</span> : null} <span className="muted xsmall">{formatDateTime(g.at)}</span>
                       </li>
                     ))}
@@ -240,13 +240,13 @@ export default function ReconstructionPage() {
   const crumbs = [{ label: "Audit", to: "/audit" }, { label: "Case reconstruction", to: "/audit/cases" }, { label: caseId }];
 
   if (error) return (
-    <div className="stack">
+    <div className="rc-page">
       <PageHeader title={caseId} breadcrumbs={crumbs} />
       <ErrorState error={error} onRetry={reload} />
     </div>
   );
   if (!data) return (
-    <div className="stack">
+    <div className="rc-page">
       <PageHeader title={caseId} breadcrumbs={crumbs} eyebrow="Reconstruction" />
       {loading ? <SkeletonLines lines={6} /> : null}
     </div>
@@ -266,15 +266,15 @@ export default function ReconstructionPage() {
 
   const auditCols: Column<(typeof r.audit_events)[number]>[] = [
     { key: "at", header: "When", render: (e) => <span className="nowrap">{formatDateTime(e.at)}</span> },
-    { key: "actor", header: "Actor", render: (e) => <ActorChip type={e.actor_type as ActorType} id={e.actor_id} name={name(e.actor_type, e.actor_id)} /> },
+    { key: "actor", header: "Actor", render: (e) => <span>{name(e.actor_type, e.actor_id)} <span className="muted small">{ACTOR_LABEL[e.actor_type as ActorType] ?? e.actor_type}</span></span> },
     { key: "action", header: "Action", render: (e) => humanize(e.action) },
     { key: "obj", header: "Object", render: (e) => <code className="small">{e.object_id}</code>, hideBelow: 900 },
-    { key: "hash", header: "Row hash", render: (e) => <span className="hash">{(e.row_hash ?? "").slice(0, 18)}</span>, hideBelow: 1000 },
+    { key: "hash", header: "Row hash", render: (e) => <span className="rc-hash">{(e.row_hash ?? "").slice(0, 18)}</span>, hideBelow: 1000 },
     { key: "change", header: "Change", render: (e) => <span className="small muted">{changesOf(e.before, e.after).length} field(s)</span>, hideBelow: 1100 },
   ];
 
   return (
-    <div className="stack">
+    <div className="rc-page">
       <PageHeader
         eyebrow="Reconstruction"
         title={r.case.id}
@@ -287,7 +287,7 @@ export default function ReconstructionPage() {
         Every item below was read from what the system stored when it happened. No check, agent or rule is run again, so what you see cannot differ from what was recorded at the time.
       </Callout>
 
-      <div className="stat-row">
+      <div className="card stats rc-stats" role="group" aria-label="What was saved">
         {[
           ["Pipeline runs", r.pipeline_runs.length],
           ["Checks", r.checks.length],
@@ -364,7 +364,7 @@ export default function ReconstructionPage() {
             {r.recommendations.length ? (
               <div className="stack">
                 {[...r.recommendations].sort((a, b) => a.version - b.version).map((rec) => (
-                  <div key={rec.version} className="recon-details" style={{ padding: "var(--sp-3) var(--sp-4)" }}>
+                  <div key={rec.version} className="rc-details" style={{ padding: "var(--sp-3) var(--sp-4)" }}>
                     <div className="row-between">
                       <div className="row">
                         <strong>Version {rec.version}</strong>
@@ -398,7 +398,7 @@ export default function ReconstructionPage() {
               {r.threads.length ? (
                 <div className="stack">
                   {r.threads.map((t) => (
-                    <div className="recon-details" key={t.id} style={{ padding: "var(--sp-3) var(--sp-4)" }}>
+                    <div className="rc-details" key={t.id} style={{ padding: "var(--sp-3) var(--sp-4)" }}>
                       <div className="row">
                         <code>{t.id}</code>
                         <span>on {t.target.type} <code>{t.target.ref}</code></span>
@@ -424,7 +424,7 @@ export default function ReconstructionPage() {
               {r.questions.length ? (
                 <div className="stack">
                   {r.questions.map((q) => (
-                    <div className="recon-details" key={q.id} style={{ padding: "var(--sp-3) var(--sp-4)" }}>
+                    <div className="rc-details" key={q.id} style={{ padding: "var(--sp-3) var(--sp-4)" }}>
                       <div className="row">
                         <code>{q.id}</code>
                         <Pill tone={q.status === "answered" ? "pass" : q.status === "draft" ? "neutral" : "look"} size="sm">{humanize(q.status)}</Pill>
@@ -467,7 +467,7 @@ export default function ReconstructionPage() {
                   />
                   <div>
                     <div className="muted small">Signed fingerprint (the package the signers saw)</div>
-                    <div className="hash">{r.decision.signed_payload_hash}</div>
+                    <div className="rc-hash">{r.decision.signed_payload_hash}</div>
                   </div>
                   <Table
                     caption="Signers"

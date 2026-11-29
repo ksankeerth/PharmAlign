@@ -154,46 +154,7 @@
   background: var(--accent);
   transition: width var(--d-base) var(--ease);
 }
-.adm-compare {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-4);
-}
-@media (max-width: 900px) {
-  .adm-compare {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.adm-side {
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  overflow: hidden;
-}
-.adm-side-head {
-  padding: 10px var(--sp-4);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  align-items: center;
-}
-.adm-side-pass .adm-side-head {
-  background: var(--pass-soft);
-  border-color: var(--pass-line);
-}
-.adm-side-fail .adm-side-head {
-  background: var(--held-soft);
-  border-color: var(--held-line);
-}
-.adm-side-row {
-  padding: 10px var(--sp-4);
-  border-bottom: 1px solid var(--line);
-  min-height: 62px;
-}
-.adm-side-row:last-child {
-  border-bottom: 0;
-}
+
 .adm-chunk {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -207,71 +168,8 @@
   align-items: center;
   margin-bottom: 4px;
 }
-.adm-hit {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  padding: 12px 14px;
-  background: var(--surface);
-}
 .adm-silence {
   border: 2px solid var(--held);
-}
-.adm-pager {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  justify-content: flex-end;
-  padding: 8px var(--sp-4);
-  border-top: 1px solid var(--line);
-}
-.adm-cmp {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  overflow: hidden;
-}
-.adm-cmp-head {
-  padding: 12px var(--sp-4);
-  border-bottom: 1px solid var(--line);
-}
-.adm-cmp-head.pass {
-  background: var(--pass-soft);
-  border-bottom-color: var(--pass-line);
-}
-.adm-cmp-head.fail {
-  background: var(--held-soft);
-  border-bottom-color: var(--held-line);
-}
-.adm-cmp-aspect {
-  grid-column: 1 / -1;
-  padding: 8px var(--sp-4) 0;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-3);
-  background: var(--surface-2);
-  border-top: 1px solid var(--line);
-}
-.adm-cmp-cell {
-  padding: 4px var(--sp-4) 10px;
-  background: var(--surface-2);
-}
-.adm-cmp-cell + .adm-cmp-cell {
-  border-left: 1px solid var(--line);
-}
-.adm-cmp-cell.bad {
-  color: var(--held-ink);
-  font-weight: 500;
-}
-@media (max-width: 700px) {
-  .adm-cmp {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .adm-cmp-cell + .adm-cmp-cell {
-    border-left: 0;
-  }
 }
 
 /* What the agents know: the library overview. Calm, like the case journey: figures, two bar lists, one line. */
@@ -294,169 +192,12 @@
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
-.lo-figures {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--sp-3);
-}
-.lo-figures > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.lo-figures strong {
-  color: var(--ink);
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.lo-figures strong.lo-pass {
-  color: var(--pass);
-}
-.lo-figures span {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-.lo-split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-6);
-}
-.lo-bars h3 {
-  margin: 0 0 var(--sp-2);
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.lo-bars ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--sp-2);
-}
-.lo-bars li {
-  display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 2.5rem;
-  align-items: center;
-  gap: var(--sp-3);
-  font-size: var(--fs-sm);
-}
-.lo-label {
-  color: var(--ink-2);
-}
-.lo-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--neutral-soft);
-  overflow: hidden;
-}
-.lo-track span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-}
-.lo-n {
-  color: var(--ink);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.lo-how {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 0;
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--line);
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
-.lo-how .icon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--pass);
-}
-.lo-upkeep > summary {
-  cursor: pointer;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  padding: var(--sp-1) 0;
-}
-.lo-upkeep[open] > summary {
-  margin-bottom: var(--sp-2);
-}
-@media (max-width: 1000px) {
-  .lo-figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lo-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
 @media (max-width: 560px) {
   .lo {
     padding: var(--sp-4);
   }
-  .lo-figures {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lo-bars li {
-    grid-template-columns: minmax(0, 1fr) 2.5rem;
-  }
-  .lo-track {
-    display: none;
-  }
 }
 
 /* Example searches on the knowledge search page. */
-.kb-examples {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.kb-example {
-  all: unset;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.kb-example:hover {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.kb-example:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.kb-example:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-.kb-filters > summary {
-  cursor: pointer;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  padding: var(--sp-1) 0;
-}
-.kb-filters[open] {
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.kb-filters[open] > summary {
-  margin-bottom: var(--sp-3);
-}
+

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PharmAlign · Incidents</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+
+body{margin:0;background:#F7F7F4}
+*{box-sizing:border-box}
+a{color:#0B6B5C;text-decoration:none}a:hover{color:#08544A}
+.pa{font-family:'Inter',system-ui,sans-serif;color:#10201C;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+.ar{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+.card{background:#FFFFFF;border:1px solid #E7E6E1;border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;white-space:nowrap}
+.btn-primary{background:#0B6B5C;color:#FFFFFF;border:1px solid #0B6B5C}.btn-primary:hover{background:#08544A;color:#FFFFFF}
+.btn-ghost{background:#FFFFFF;color:#10201C;border:1px solid #E1E0DA}.btn-ghost:hover{border-color:#BDBCB5;color:#10201C}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.nav a{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;color:#4D5A56;font-size:14px;transition:background .2s,color .2s}
+.nav a:hover{background:#EEEEE9;color:#10201C}
+.nav a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.06),0 0 0 1px #E7E6E1}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.seg{display:inline-flex;background:#EFEFEA;border-radius:12px;padding:4px;gap:2px}
+.seg a{height:34px;padding:0 14px;border-radius:9px;display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4D5A56;transition:background .2s,color .2s}
+.seg a:hover{color:#10201C}
+.seg a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.08)}
+.row{transition:background .2s}
+.qrow{display:grid;grid-template-columns:10px minmax(0,1fr) 168px 150px 120px 30px;column-gap:20px;align-items:center}
+.qrow:last-child{border-bottom:none!important}.row:hover{background:#FAFAF7}
+.stage{transition:background .2s}.stage:hover{background:#FAFAF7}
+
+/* ===== App shell: one scroll region per pane (build rule 1) ===== */
+html,body{height:100%}
+body{overflow:hidden}
+.tnum,.qrow,.stage{font-variant-numeric:tabular-nums}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:64px minmax(0,1fr);grid-template-columns:232px minmax(0,1fr);grid-template-areas:"top top" "nav main";background:#F7F7F4;overflow:hidden}
+.topbar{grid-area:top;height:64px;display:flex;align-items:center;gap:20px;padding:0 24px;background:#FFFFFF;border-bottom:1px solid #E7E6E1;min-width:0;white-space:nowrap}
+.sidenav{grid-area:nav;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 16px;display:flex;flex-direction:column;gap:22px;scrollbar-width:none}
+.sidenav::-webkit-scrollbar{display:none}
+.main{grid-area:main;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#D6D5CF transparent;padding:32px 40px 56px}
+.main::-webkit-scrollbar{width:10px}.main::-webkit-scrollbar-thumb{background:#D6D5CF;border-radius:999px;border:3px solid #F7F7F4}
+.truncate{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nowrap{white-space:nowrap}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #0B6B5C;outline-offset:2px}
+input,textarea{font:inherit}
+
+.tabs a{display:flex;align-items:center;gap:6px;height:44px;padding:0 2px;color:#4D5A56;font-size:14px;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.tabs a:hover{color:#10201C}
+.tabs a.on{color:#10201C;font-weight:600;border-bottom-color:#0B6B5C}
+.count{font-size:11.5px;font-weight:600;color:#4D5A56;background:#EEEEE9;border-radius:999px;padding:1px 7px}
+.btn-sm{height:36px;padding:0 14px;font-size:13.5px;border-radius:10px}
+.btn-text{background:transparent;border:1px solid transparent;color:#4D5A56}.btn-text:hover{background:#F4F4F0;color:#10201C}
+.tbl{display:flex;flex-direction:column}
+.tr{display:grid;column-gap:20px;align-items:center;padding:14px 24px;border-bottom:1px solid #EFEEE9;color:#10201C;font-variant-numeric:tabular-nums;transition:background .2s}
+.tr:last-child{border-bottom:none}
+a.tr:hover,.tr.hov:hover{background:#FAFAF7}
+.th{padding:11px 24px;background:#FBFAF7;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.sub{font-size:13px;color:#6B7672}
+.ic{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.field{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border:1px solid #E1E0DA;border-radius:12px;background:#FFFFFF;color:#6B7672;min-width:0}
+.field input{border:none;outline:none;background:transparent;color:#10201C;font-size:14px;width:100%;min-width:0}
+textarea.ta{font-size:14px;color:#10201C;border:1px solid #E1E0DA;border-radius:12px;padding:12px 14px;resize:none;width:100%;background:#FFFFFF;field-sizing:content;min-height:72px;max-height:168px;overflow-y:auto;line-height:1.5}
+.kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 16px;font-size:14px;margin:0}
+.kv dt{color:#6B7672}.kv dd{margin:0;min-width:0}
+.stat{display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-right:1px solid #EFEEE9;font-variant-numeric:tabular-nums}
+.stat:last-child{border-right:none}
+.stat .serif{font-size:38px;line-height:1}
+.filter{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:999px;border:1px solid #E1E0DA;background:#FFFFFF;font-size:13px;color:#4D5A56;white-space:nowrap;transition:border-color .2s,background .2s}
+.filter:hover{border-color:#BDBCB5}
+.filter.on{background:#10201C;border-color:#10201C;color:#FFFFFF}
+nav.dense{gap:14px!important;padding-top:20px!important}
+nav.dense a{height:34px}
+mark.hl{background:#FFF0B3;color:#10201C;border-radius:4px;padding:0 4px;box-shadow:inset 0 -2px 0 #E7C55A}
+
+</style>
+</helmet>
+<div class="pa app">
+
+  <header class="topbar">
+    <a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;color:#10201C">
+      <span style="width:32px;height:32px;border-radius:9px;background:#0B6B5C;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h10"></path><path d="M9 12h10"></path><path d="M5 16h10"></path></svg>
+      </span>
+      <span style="font-weight:600;font-size:16px;letter-spacing:-0.01em">PharmAlign</span>
+    </a>
+    <span style="display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4D5A56;padding-left:16px;border-left:1px solid #E7E6E1;height:24px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+      United Arab Emirates
+    </span>
+    <a href="Ask.dc.html" class="btn" style="flex:0 1 420px;margin:0 auto;height:40px;justify-content:space-between;background:#F4F4F0;border:1px solid #ECEBE6;color:#6B7672;font-weight:400">
+      <span style="display:flex;align-items:center;gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Ask about a case or the law</span>
+      <span class="mono" style="color:#6B7672;border:1px solid #E1E0DA;border-radius:6px;padding:1px 6px;background:#FFFFFF">⌘K</span>
+    </a>
+    <span class="chip" style="background:#F4F4F0;color:#4D5A56">Synthetic data</span>
+    <button type="button" aria-label="Notifications, 10 unread" style="position:relative;width:40px;height:40px;border:none;background:transparent;border-radius:10px;cursor:pointer;color:#4D5A56;display:flex;align-items:center;justify-content:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+      <span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#B3261E;border:2px solid #FFFFFF"></span>
+    </button>
+    <button type="button" style="display:flex;align-items:center;gap:10px;border:none;background:transparent;cursor:pointer;font:inherit;padding:4px 6px;border-radius:10px">
+      <span style="width:34px;height:34px;border-radius:50%;background:#EAF3F0;color:#0B6B5C;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">AM</span>
+      <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.2"><span style="font-size:14px;font-weight:600;color:#10201C">Alex Morgan</span><span style="font-size:12px;color:#6B7672">Case Officer</span></span>
+    </button>
+  </header>
+
+  <div style="display:contents">
+    <nav class="nav sidenav" aria-label="Main">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Review</span>
+        <a href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5"></path><path d="M5 5h14l2 8v6H3v-6z"></path></svg><span class="truncate">Cases</span></a>
+        <a href="Spot.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg><span class="truncate">Spot checks</span></a>
+        <a href="Decisions.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M14 4l6 6-9 9H5v-6z"></path></svg><span class="truncate">Decisions</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Knowledge</span>
+        <a href="Library.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"></path><path d="M8 7h7"></path></svg><span class="truncate">Library</span></a>
+        <a href="Search.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><span class="truncate">Search</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Foreign watch</span>
+        <a href="Notices.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><path d="M12 12l6-6"></path></svg><span class="truncate">Notices</span></a>
+        <a href="Matches.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"></path><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"></path></svg><span class="truncate">Matches</span></a>
+        <a href="Incidents.dc.html" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg><span class="truncate">Incidents</span></a>
+        <a href="Coverage.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"></path></svg><span class="truncate">Coverage</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Inbox</span>
+        <a href="Inbox.dc.html" style="justify-content:space-between"><span style="display:flex;align-items:center;gap:12px;min-width:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="truncate">Notifications</span></span><span style="font-size:12px;font-weight:600;color:#B3261E">10</span></a>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:32px">
+          <div style="min-width:0">
+            
+            <h1 class="serif" style="margin:0;font-size:44px;line-height:1.05">Incidents</h1>
+            <p style="margin:10px 0 0;font-size:15.5px;color:#4D5A56;max-width:720px">One event that touches many licences is handled as one incident, not a pile of separate alerts.</p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center"></div>
+        </div>
+        <section class="card" style="overflow:hidden">
+          <div style="padding:26px 28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;border-bottom:1px solid #EFEEE9">
+            <div style="min-width:0;display:flex;flex-direction:column;gap:8px">
+              <span style="display:flex;gap:8px;align-items:center"><span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Review</span><span class="chip" style="background:#F4F4F0;color:#4D5A56"><span class="dot" style="background:#9AA39F"></span>Open</span><span class="mono" style="color:#6B7672">inc-1</span></span>
+              <h2 class="serif" style="margin:0;font-size:30px;line-height:1.15">Example Pharma, Plant 7 failed an inspection.</h2>
+              <a href="Notices.dc.html" class="sub" style="color:#0B6B5C">GMP non-compliance notice · Reference Agency A · 2 Nov 2026</a>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,auto);gap:4px 28px;text-align:right">
+              <span class="serif tnum" style="font-size:40px;line-height:1">3</span><span class="serif tnum" style="font-size:40px;line-height:1;color:#A15C07">3</span>
+              <span class="sub">licences matched</span><span class="sub">waiting for a person</span>
+            </div>
+          </div>
+          <div class="tr th" style="grid-template-columns:minmax(0,1fr) 110px 160px 250px"><span>Licence</span><span>Confidence</span><span>Status</span><span style="text-align:right">Your decision</span></div>
+          <div class="tbl"><div class="tr hov" style="grid-template-columns:minmax(0,1fr) 110px 160px 250px"><span style="min-width:0"><span style="display:flex;flex-direction:column;min-width:0"><span class="truncate" style="font-weight:600;font-size:14.5px">Licence lic-0030</span><span class="truncate sub">Sitagliptin 100 mg tablets</span></span></span><span><span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Medium</span></span><span><span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Waiting for a person</span></span><span><span style="display:flex;gap:8px;justify-content:flex-end"><a href="Incidents.dc.html" class="btn btn-text btn-sm">Dismiss…</a><a href="Case.dc.html" class="btn btn-ghost btn-sm">Open re-review…</a></span></span></div><div class="tr hov" style="grid-template-columns:minmax(0,1fr) 110px 160px 250px"><span style="min-width:0"><span style="display:flex;flex-direction:column;min-width:0"><span class="truncate" style="font-weight:600;font-size:14.5px">Licence lic-0031</span><span class="truncate sub">Amoxiclav 625 mg film-coated tablets</span></span></span><span><span class="chip" style="background:#FCEBE9;color:#8E1F18"><span class="dot" style="background:#B3261E"></span>Low</span></span><span><span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Waiting for a person</span></span><span><span style="display:flex;gap:8px;justify-content:flex-end"><a href="Incidents.dc.html" class="btn btn-text btn-sm">Dismiss…</a><a href="Case.dc.html" class="btn btn-ghost btn-sm">Open re-review…</a></span></span></div><div class="tr hov" style="grid-template-columns:minmax(0,1fr) 110px 160px 250px"><span style="min-width:0"><span style="display:flex;flex-direction:column;min-width:0"><span class="truncate" style="font-weight:600;font-size:14.5px">Licence lic-0012</span><span class="truncate sub">Atorvastatin 20 mg tablets</span></span></span><span><span class="chip" style="background:#FCEBE9;color:#8E1F18"><span class="dot" style="background:#B3261E"></span>Low</span></span><span><span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Waiting for a person</span></span><span><span style="display:flex;gap:8px;justify-content:flex-end"><a href="Incidents.dc.html" class="btn btn-text btn-sm">Dismiss…</a><a href="Case.dc.html" class="btn btn-ghost btn-sm">Open re-review…</a></span></span></div></div>
+        </section>
+        <div style="display:flex;gap:12px;align-items:center;padding:14px 18px;border-radius:14px;background:#F4F4F0;color:#4D5A56;font-size:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg><span style="flex:1;min-width:0">Grouping keeps the burst together. Each licence still needs its own decision from a person.</span></div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

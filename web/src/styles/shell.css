@@ -1,8 +1,16 @@
-/* The app shell: top bar, side navigation, main area. */
+/* The app shell (build rules): the top bar never scrolls, the side nav has its own
+   hidden-bar scroll, and Main is the only page scroll. The body never scrolls. */
+html,
+body {
+  overflow: hidden;
+}
 .shell {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  background: var(--bg);
+  overflow: hidden;
 }
 .skip-link {
   position: absolute;
@@ -20,73 +28,76 @@
 
 /* ---------------------------------------------------------------- Top bar */
 .topbar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 30;
   height: var(--topbar-h);
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  padding: 0 var(--sp-4) 0 var(--sp-3);
+  gap: 20px;
+  padding: 0 var(--sp-6);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  min-width: 0;
+  white-space: nowrap;
 }
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: -0.01em;
   color: var(--ink);
   text-decoration: none;
-  padding-right: var(--sp-2);
+  flex: none;
 }
 .wordmark:hover {
   color: var(--ink);
 }
-.topbar-spacer {
-  flex: 1;
+.wordmark-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .topbar-icon-btn {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 10px;
   background: none;
   color: var(--ink-2);
   cursor: pointer;
+  transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease);
 }
 .topbar-icon-btn:hover {
-  background: var(--hover);
+  background: var(--sunken);
   color: var(--ink);
 }
 .nav-toggle {
   display: none;
 }
-.bell-count {
+.bell-dot {
   position: absolute;
-  top: 2px;
-  right: 1px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--r-pill);
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--accent);
-  color: var(--on-accent);
-  font-size: 10px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  border: 2px solid var(--surface);
 }
-.bell-urgent .bell-count {
+.bell-urgent .bell-dot {
   background: var(--held);
-  color: #fff;
 }
 .notif-dot {
   flex: none;
@@ -105,97 +116,123 @@
   background: transparent;
   border: 1px solid var(--line-strong);
 }
-.ws-switch {
+.ws-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 280px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 13.5px;
-}
-.ws-switch:hover {
-  border-color: var(--line-strong);
-}
-.ws-label,
-.ws-label:hover {
-  border-color: transparent;
-  background: transparent;
-  cursor: default;
+  height: 24px;
+  padding-left: var(--sp-4);
+  border-left: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  min-width: 0;
+  max-width: 240px;
 }
 .ws-name {
   min-width: 0;
 }
+/* Ask: a wide quiet field in the middle of the bar. */
+.ask-btn {
+  flex: 0 1 420px;
+  min-width: 0;
+  margin: 0 auto;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  color: var(--ink-3);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color var(--d-fast) var(--ease), background var(--d-fast) var(--ease);
+}
+.ask-btn:hover,
+.ask-btn[aria-expanded="true"] {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+}
+.ask-btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ask-btn kbd {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  border: 1px solid var(--neutral-line);
+  border-radius: 6px;
+  padding: 1px 6px;
+  background: var(--surface);
+}
 .mode-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   height: 26px;
   padding: 0 10px;
+  flex: none;
   border-radius: var(--r-pill);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 600;
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
-}
-.mode-badge-sub {
-  font-weight: 400;
-  color: var(--ink-3);
 }
 .viewas {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 8px 0 4px;
-  border: 1px solid transparent;
-  border-radius: var(--r-md);
+  gap: 10px;
+  flex: none;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 10px;
   background: none;
   cursor: pointer;
   color: var(--ink);
   text-align: left;
+  font: inherit;
+  transition: background var(--d-fast) var(--ease);
 }
 .viewas:hover {
-  background: var(--hover);
+  background: var(--sunken);
 }
 .viewas-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  align-items: flex-start;
+  line-height: 1.2;
 }
 .viewas-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 .viewas-view {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 .avatar {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--accent-soft);
-  color: var(--accent-ink);
-  border: 1px solid var(--accent-line);
-  font-size: 11px;
+  color: var(--accent);
+  font-size: 13px;
   font-weight: 600;
   flex: none;
 }
 .avatar-sm {
-  width: 22px;
-  height: 22px;
-  font-size: 10px;
+  width: 24px;
+  height: 24px;
+  font-size: 10.5px;
 }
 .menu-group {
   padding: 6px 10px 2px;
@@ -210,36 +247,34 @@
 
 /* ---------------------------------------------------------------- Body and side nav */
 .shell-body {
-  flex: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--sidenav-w) minmax(0, 1fr);
   min-height: 0;
+  min-width: 0;
 }
+/* The side nav has its own scroll with the bar hidden, and a light line on its right
+   that separates it from the page. */
 .sidenav {
-  position: sticky;
-  top: var(--topbar-h);
-  height: calc(100vh - var(--topbar-h));
-  width: var(--sidenav-w);
-  flex: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: var(--sp-6) var(--sp-4);
   display: flex;
   flex-direction: column;
-  background: var(--surface-2);
+  gap: 22px;
+  background: var(--bg);
   border-right: 1px solid var(--line);
 }
-.sidenav-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--sp-3) var(--sp-2);
+.sidenav::-webkit-scrollbar {
+  display: none;
 }
-.nav-section + .nav-section {
-  margin-top: var(--sp-4);
+.sidenav-dense {
+  gap: 14px;
+  padding-top: 20px;
 }
 .nav-section-label {
-  padding: 0 10px 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  padding: 0 12px 6px;
 }
 .nav-section ul {
   list-style: none;
@@ -247,50 +282,124 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 6px 10px;
-  border-radius: var(--r-md);
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
   color: var(--ink-2);
   text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 14px;
+  min-width: 0;
+  transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease);
+}
+.sidenav-dense .nav-link {
+  height: 34px;
 }
 .nav-link:hover {
   background: var(--hover);
   color: var(--ink);
 }
-.nav-link-active {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
+.nav-link-active,
 .nav-link-active:hover {
-  color: var(--accent-ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-on);
 }
-.sidenav-foot {
-  padding: var(--sp-3) var(--sp-4);
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--ink-2);
-}
-.main {
+.nav-link-label {
   flex: 1;
+}
+.nav-badge {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nav-badge-unread {
+  color: var(--held);
+}
+.nav-badge-gaps {
+  color: var(--look-ink);
+}
+/* Main: the only page scroll. Nothing inside it gets its own overflow. */
+.main {
   min-width: 0;
-  padding: var(--sp-5) var(--sp-6) var(--sp-8);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  padding: 32px var(--main-pad-x) 56px;
   outline: none;
+}
+.main::-webkit-scrollbar {
+  width: 10px;
+}
+.main::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 3px solid var(--bg);
+}
+.main-inner {
+  max-width: 1120px;
+  margin: 0 auto;
 }
 .nav-scrim {
   display: none;
 }
 
+/* Build rule 7: from 1280 to 1439 the page pads 24px and rails are 280px; below
+   1280 the side nav shrinks to 72px of icons. */
+@media (max-width: 1439px) {
+  :root {
+    --main-pad-x: 24px;
+    --rail-w: 280px;
+  }
+}
+@media (max-width: 1279px) {
+  .shell-body {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .sidenav {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .nav-section-label {
+    visibility: hidden;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .nav-link {
+    justify-content: center;
+    padding: 0;
+    position: relative;
+  }
+  .nav-link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 10.5px;
+  }
+  .ws-label {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
-  .mode-badge-sub,
   .viewas-text {
     display: none;
   }
@@ -299,17 +408,43 @@
   .nav-toggle {
     display: inline-flex;
   }
+  .shell-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .sidenav {
     position: fixed;
     left: 0;
     top: var(--topbar-h);
+    bottom: 0;
+    width: var(--sidenav-w);
     z-index: 40;
-    transform: translateX(-100%);
-    transition: transform var(--d-base) var(--ease);
+    background: var(--surface);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--d-base) var(--ease), visibility var(--d-base);
     box-shadow: var(--shadow-pop);
   }
   .sidenav-open {
-    transform: none;
+    visibility: visible;
+    opacity: 1;
+  }
+  .sidenav .nav-section-label {
+    visibility: visible;
+    height: auto;
+    padding: 0 12px 6px;
+  }
+  .sidenav .nav-link {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+  .sidenav .nav-link-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+  .sidenav .nav-badge {
+    position: static;
   }
   .nav-scrim {
     display: block;
@@ -321,16 +456,19 @@
   .main {
     padding: var(--sp-4);
   }
-  .ws-switch {
-    max-width: 160px;
+  .topbar {
+    gap: 10px;
+    padding: 0 var(--sp-3);
   }
-  .wordmark span {
+  .wordmark > span:last-child,
+  .mode-badge {
     display: none;
   }
-}
-@media (max-width: 560px) {
-  .mode-badge span:not(.mode-badge-sub) {
+  .ask-btn-label .truncate {
     display: none;
+  }
+  .ask-btn {
+    flex: 1 1 auto;
   }
 }
 
@@ -383,7 +521,20 @@
   color: var(--ink-2);
 }
 
-/* The open-access notice sits above every page's own content. */
+/* The open-access notice: one quiet line above every page's own content. */
 .open-access-notice {
-  margin-bottom: var(--sp-4);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 var(--sp-6);
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.open-access-notice .icon {
+  margin-top: 2px;
+  color: var(--look);
+}
+.open-access-notice strong {
+  font-weight: 600;
+  color: var(--ink-2);
 }

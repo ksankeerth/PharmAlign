@@ -64,10 +64,10 @@ export function MatchActions({ match, noticeTitle, canAct, onRereview }: { match
     <>
       <div className="row" style={{ justifyContent: "flex-end", minWidth: 120 }}>
         <Button size="sm" variant="secondary" onClick={() => setMode("rereview")} disabled={noTarget} title={noTarget ? "This match has no licence or case to re-review." : undefined}>
-          Open re-review
+          Open re-review…
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setMode("dismiss")}>
-          Dismiss
+          Dismiss…
         </Button>
       </div>
       <ConfirmModal

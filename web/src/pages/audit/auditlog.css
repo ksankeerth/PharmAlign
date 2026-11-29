@@ -1,0 +1,119 @@
+/* Audit log. Classes prefixed al-. Tokens only. */
+.al-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.al-verify {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.al-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.al-sel {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--neutral-line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-3);
+  transition: border-color var(--d-fast) var(--ease);
+}
+.al-sel:hover,
+.al-sel:focus-within {
+  border-color: var(--line-strong);
+}
+.al-sel select {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  max-width: 150px;
+  min-width: 56px;
+  padding-right: 4px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.al-sel:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.al-sel svg {
+  flex: none;
+  pointer-events: none;
+}
+.al-search {
+  flex: 1 1 0;
+  height: 40px;
+}
+.al-pad {
+  padding: 24px;
+}
+.al-card {
+  overflow: hidden;
+}
+.al-row {
+  cursor: pointer;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.al-row.is-open {
+  background: var(--row-hover);
+}
+.al-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.al-name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.al-code {
+  font-size: 12px;
+}
+.al-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.al-skel {
+  height: 63px;
+}
+.al-empty {
+  padding: 24px;
+}
+.al-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line-soft);
+}
+.al-hash {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .al-filters {
+    flex-wrap: wrap;
+  }
+  .al-search {
+    flex-basis: 100%;
+  }
+}

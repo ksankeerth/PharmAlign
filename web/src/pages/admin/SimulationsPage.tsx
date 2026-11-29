@@ -5,12 +5,12 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import type { Scenario, Simulation, SimulationEvent } from "../../api/types";
 import { toProblem } from "../../api/errors";
-import { Button, ButtonLink, Callout, EmptyState, ErrorState, Field, PageHeader, Panel, Pill, Select, Table, TextArea, TextInput, type Tone, useToast } from "../../components";
+import { Button, ButtonLink, Callout, EmptyState, ErrorState, Field, PageHeader, Pill, Select, Skeleton, TextArea, TextInput, type Tone, useToast } from "../../components";
 import { useSession } from "../../app/session";
 import { useApi, useMutation } from "../../hooks/useApi";
 import { formatRelative } from "../../lib/format";
 import { humanize } from "../../lib/labels";
-import { Metric } from "./shared";
+import "./sims.css";
 import { actsAs } from "../../lib/roles";
 
 const EVENTS: { kind: SimulationEvent["kind"]; label: string; hint: string }[] = [
@@ -67,7 +67,7 @@ export default function SimulationsPage() {
   const active = list.some((s) => s.status === "running" || s.status === "queued");
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => sims.reload(), 1200);
+    const t = setInterval(() => sims.refresh(), 1200);
     return () => clearInterval(t);
   }, [active, sims]);
 
@@ -85,89 +85,127 @@ export default function SimulationsPage() {
     }
   };
 
+  const RUN_COLS = "minmax(0,1.1fr) 76px 92px 150px 104px minmax(0,1.3fr) 96px";
+  const metrics: { label: string; value: number; tone: string; hint?: string }[] = [
+    { label: "Runs", value: list.length, tone: "var(--ink)" },
+    { label: "Met expectation", value: list.filter((s) => s.expected_met === true).length, tone: "var(--pass-ink)" },
+    { label: "Did not meet", value: list.filter((s) => s.expected_met === false).length, tone: "var(--held-ink)", hint: "Expected with the gate off" },
+    { label: "Waiting for an event", value: list.filter((s) => s.status === "waiting_for_event").length, tone: "var(--look-ink)" },
+  ];
+
   return (
-    <div className="stack">
+    <div className="sm-page">
       <PageHeader
         title="Simulations"
-        subtitle="Replay scenarios against a pack and a frozen snapshot. Simulation only: nothing here changes a government record."
+        subtitle="Replay scenarios against a pack and a frozen library. Simulation only: nothing here changes a government record."
         actions={<ButtonLink to="/admin/simulations/compare" icon="compare">Governed vs ungoverned</ButtonLink>}
       />
       {blocked ? <Callout tone="held" title="Simulation only">This workspace is in {workspace?.mode} mode, so simulation actions are refused.</Callout> : null}
 
-      <div className="grid-2">
-        <Panel title="Scenarios" padded={false}>
-          {scenarios.error ? <ErrorState error={scenarios.error} onRetry={scenarios.reload} /> : (
-            <Table
-              rows={scenarios.data?.items}
-              loading={scenarios.loading}
-              rowKey={(s) => s.id}
-              dense
-              caption="Scenarios"
-              selectedKey={scenario}
-              onRowClick={(s) => setScenario(s.id)}
-              columns={[
-                { key: "l", header: "Scenario", render: (s) => <div><div className="strong">{s.label}</div><div className="xsmall muted">{s.description}</div></div> },
-                { key: "k", header: "Kind", width: "80px", render: (s) => <Pill size="sm" tone={s.kind === "normal" ? "neutral" : s.kind === "gate" ? "accent" : "error"}>{humanize(s.kind)}</Pill> },
-              ]}
-            />
+      <div className="sm-top">
+        <section className="card sm-scenarios" aria-label="Scenarios">
+          <h2 className="sm-card-title">Scenarios</h2>
+          {scenarios.error ? <ErrorState error={scenarios.error} onRetry={scenarios.reload} /> : !scenarios.data ? (
+            <div className="sm-skels">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={44} />)}</div>
+          ) : scenarios.data.items.length === 0 ? (
+            <div className="sm-pad"><EmptyState title="No scenarios yet" /></div>
+          ) : (
+            <div className="tbl">
+              {scenarios.data.items.map((s) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  className={`tbl-row sm-scn ${s.id === scenario ? "on" : ""}`}
+                  style={{ ["--tbl-cols" as string]: "minmax(0,1fr) auto" }}
+                  aria-pressed={s.id === scenario}
+                  onClick={() => setScenario(s.id)}
+                >
+                  <span className="sm-cell">
+                    <span className="truncate sm-name" title={s.label}>{s.label}</span>
+                    <span className="truncate sub" title={s.description}>{s.description}</span>
+                  </span>
+                  <Pill size="sm" tone={s.kind === "normal" ? "neutral" : s.kind === "gate" ? "accent" : "error"}>{humanize(s.kind)}</Pill>
+                </button>
+              ))}
+            </div>
           )}
-        </Panel>
+        </section>
 
-        <Panel title="Run a scenario">
-          <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+        <aside className="card sm-run" aria-label="Run a scenario">
+          <h2 className="sm-card-title sm-run-title">Run a scenario</h2>
+          <form className="sm-form" onSubmit={(e) => { e.preventDefault(); void run(); }}>
             <Field label="Scenario" hint={chosen ? `Expected: ${chosen.expected_outcome}` : undefined}>
               {(id, d) => <Select id={id} aria-describedby={d} value={scenario} onChange={(e) => setScenario(e.target.value)} options={(scenarios.data?.items ?? []).map((s) => ({ value: s.id, label: s.label }))} />}
             </Field>
-            <div className="adm-opts">
+            <div className="sm-pair">
               <Field label="Pack version">
                 {(id) => <Select id={id} value={pack} onChange={(e) => setPack(e.target.value)} options={(packs.data?.items ?? []).map((p) => ({ value: p.id, label: `Version ${p.version} (${humanize(p.state)})` }))} />}
               </Field>
-              <Field label="Knowledge snapshot">
+              <Field label="Library">
                 {(id) => <Select id={id} value={snapshot} onChange={(e) => setSnapshot(e.target.value)} options={(snaps.data?.items ?? []).map((s) => ({ value: s.id, label: s.label }))} />}
               </Field>
-              <Field label="Execution" hint={execution === "replay" ? "Saved model answers. No model cost." : "Calls the model now. Costs tokens."}>
-                {(id, d) => <Select id={id} aria-describedby={d} value={execution} onChange={(e) => setExecution(e.target.value as typeof execution)} options={[{ value: "replay", label: "Replay" }, { value: "live_model", label: "Live model" }]} />}
+              <Field label="Execution">
+                {(id) => <Select id={id} value={execution} onChange={(e) => setExecution(e.target.value as typeof execution)} options={[{ value: "replay", label: "Replay" }, { value: "live_model", label: "Live model" }]} />}
               </Field>
-              <Field label="Rules gate" hint={canGateOff ? "On is how the product runs." : "Only a Platform Admin can turn it off."}>
+              <Field label="Safety gate">
                 {(id, d) => <Select id={id} aria-describedby={d} value={gate} disabled={!canGateOff} onChange={(e) => setGate(e.target.value as typeof gate)} options={[{ value: "on", label: "On (governed)" }, { value: "off", label: "Off (ungoverned)" }]} />}
               </Field>
             </div>
+            <p className="sub sm-note">
+              {execution === "replay" ? "Replay uses saved model answers, so it costs nothing." : "Live model calls the model now and costs tokens."}{" "}
+              {canGateOff ? "On is how the product runs." : "Only a Platform Admin can turn the gate off."}
+            </p>
             {gate === "off" ? <Callout tone="look" title="Gate off">Agent output is accepted without source and citation rules. Use this only to show what the gate prevents, never on a real case.</Callout> : null}
             {start.error ? <Callout tone="held" title={toProblem(start.error).title}>{toProblem(start.error).detail}</Callout> : null}
-            <div><Button type="submit" variant="primary" icon="play" loading={start.pending} disabled={!pack || !snapshot || Boolean(blocked)}>Run scenario</Button></div>
+            <Button type="submit" variant="primary" icon="play" className="sm-go" loading={start.pending} disabled={!pack || !snapshot || Boolean(blocked)}>Run scenario</Button>
           </form>
-        </Panel>
+        </aside>
       </div>
 
-      <div className="adm-metrics">
-        <Metric label="Runs" value={list.length} />
-        <Metric label="Met expectation" value={list.filter((s) => s.expected_met === true).length} tone="pass" />
-        <Metric label="Did not meet" value={list.filter((s) => s.expected_met === false).length} tone="held" note="Expected with the gate off" />
-        <Metric label="Waiting for an event" value={list.filter((s) => s.status === "waiting_for_event").length} tone="look" />
+      <div className="card stats" role="group" aria-label="Runs so far">
+        {metrics.map((m) => (
+          <div className="stat" key={m.label}>
+            <span className="stat-value" style={{ color: m.tone }}>{m.value}</span>
+            <span className="stat-label" title={m.hint}>{m.label}</span>
+          </div>
+        ))}
       </div>
 
-      <Panel title="Runs" padded={false}>
-        {sims.error ? <ErrorState error={sims.error} onRetry={sims.reload} /> : (
-          <Table
-            rows={sims.data ? list : undefined}
-            loading={sims.loading}
-            rowKey={(s) => s.id}
-            dense
-            caption="Simulation runs"
-            empty={<EmptyState title="No runs yet" icon="beaker" />}
-            columns={[
-              { key: "id", header: "Run", render: (s) => <div><code className="strong">{s.id}</code><div className="xsmall muted">{label(s.scenario_id)}</div></div> },
-              { key: "gate", header: "Gate", render: (s) => (s.gate === "off" ? <Pill tone="held" size="sm" icon="alert-triangle">Off</Pill> : <Pill tone="pass" size="sm" icon="shield">On</Pill>) },
-              { key: "exec", header: "Execution", hideBelow: 1100, render: (s) => <span className="small">{s.execution === "live_model" ? "Live model" : "Replay"}</span> },
-              { key: "status", header: "Status", render: (s) => <Pill tone={STATUS[s.status].tone} icon={STATUS[s.status].icon} spin={s.status === "running"} size="sm">{humanize(s.status)}</Pill> },
-              { key: "met", header: "Expected outcome", hideBelow: 900, render: (s) => (s.expected_met === null ? <span className="muted small">Pending</span> : s.expected_met ? <Pill tone="pass" size="sm" icon="check">Met</Pill> : <Pill tone="held" size="sm" icon="x">Not met</Pill>) },
-              { key: "out", header: "Outcome", render: (s) => <span className="small">{s.outcome ?? <span className="muted">None yet</span>}</span> },
-              { key: "start", header: "Started", hideBelow: 1100, render: (s) => <span className="small nowrap">{formatRelative(s.started_at)}</span> },
-            ]}
-          />
+      <section className="card sm-runs" aria-label="Simulation runs">
+        <h2 className="sm-card-title">Runs</h2>
+        {sims.error ? <ErrorState error={sims.error} onRetry={sims.reload} /> : !sims.data ? (
+          <div className="sm-skels">{[0, 1, 2].map((i) => <Skeleton key={i} height={44} />)}</div>
+        ) : list.length === 0 ? (
+          <div className="sm-pad"><EmptyState title="No runs yet" icon="beaker" /></div>
+        ) : (
+          <div className="tbl" role="table" style={{ ["--tbl-cols" as string]: RUN_COLS }}>
+            <div className="tbl-head" role="row">
+              <span role="columnheader">Run</span>
+              <span role="columnheader">Gate</span>
+              <span role="columnheader">Execution</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Expected</span>
+              <span role="columnheader">Outcome</span>
+              <span role="columnheader">Started</span>
+            </div>
+            {list.map((s) => (
+              <div className="tbl-row hov" role="row" key={s.id}>
+                <span className="sm-cell" role="cell">
+                  <code className="truncate sm-name" title={s.id}>{s.id}</code>
+                  <span className="truncate sub" title={label(s.scenario_id)}>{label(s.scenario_id)}</span>
+                </span>
+                <span role="cell">{s.gate === "off" ? <Pill tone="held" size="sm" icon="alert-triangle">Off</Pill> : <Pill tone="pass" size="sm" icon="shield">On</Pill>}</span>
+                <span className="small nowrap" role="cell">{s.execution === "live_model" ? "Live model" : "Replay"}</span>
+                <span role="cell"><Pill tone={STATUS[s.status].tone} icon={STATUS[s.status].icon} spin={s.status === "running"} size="sm">{humanize(s.status)}</Pill></span>
+                <span role="cell">{s.expected_met === null ? <span className="sub">Pending</span> : s.expected_met ? <Pill tone="pass" size="sm" icon="check">Met</Pill> : <Pill tone="held" size="sm" icon="x">Not met</Pill>}</span>
+                <span className="small clamp2" role="cell" title={s.outcome ?? undefined}>{s.outcome ?? <span className="sub">None yet</span>}</span>
+                <span className="sub nowrap" role="cell">{formatRelative(s.started_at)}</span>
+              </div>
+            ))}
+          </div>
         )}
-        <div className="panel-foot xsmall muted">Pairs with the gate on and off appear side by side on <Link to="/admin/simulations/compare">Governed vs ungoverned</Link>.</div>
-      </Panel>
+        <p className="sub sm-foot">Pairs with the gate on and off appear side by side on <Link to="/admin/simulations/compare">Governed test</Link>.</p>
+      </section>
 
       <EventPanel sims={list} onDone={sims.reload} />
     </div>
@@ -189,10 +227,11 @@ function EventPanel({ sims, onDone }: { sims: Simulation[]; onDone: () => void }
   );
   const info = useMemo(() => EVENTS.find((e) => e.kind === kind), [kind]);
   return (
-    <Panel title="Deliver a staged event">
-      <div className="stack-sm">
-        <p className="small muted">Events arrive while a run is in progress, as they would in real use. A foreign notice needs a run that is waiting for one. In this demo the staged notice also reaches CASE-1052, which is waiting for a signature.</p>
-        <div className="adm-opts">
+    <section className="card sm-events" aria-label="Deliver a staged event">
+      <h2 className="sm-card-title sm-run-title">Deliver a staged event</h2>
+      <div className="sm-form">
+        <p className="sub">Events arrive while a run is in progress, as they would in real use. A foreign notice needs a run that is waiting for one. In this demo the staged notice also reaches CASE-1052, which is waiting for a signature.</p>
+        <div className="sm-pair">
           <Field label="Run">
             {(id) => <Select id={id} value={target} onChange={(e) => setSimId(e.target.value)} options={sims.map((s) => ({ value: s.id, label: `${s.id} (${humanize(s.status)})` }))} />}
           </Field>
@@ -201,10 +240,10 @@ function EventPanel({ sims, onDone }: { sims: Simulation[]; onDone: () => void }
           </Field>
         </div>
         {kind === "foreign_notice" ? (
-          <div className="adm-opts">
+          <div className="sm-pair">
             <Field label="Regulator (synthetic)">{(id) => <TextInput id={id} value={regulator} onChange={(e) => setRegulator(e.target.value)} />}</Field>
             <Field label="Title">{(id) => <TextInput id={id} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-            <div className="span-2"><Field label="Notice text">{(id) => <TextArea id={id} rows={3} value={text} onChange={(e) => setText(e.target.value)} />}</Field></div>
+            <div className="sm-wide"><Field label="Notice text">{(id) => <TextArea id={id} rows={3} value={text} onChange={(e) => setText(e.target.value)} />}</Field></div>
           </div>
         ) : null}
         {sim?.status === "waiting_for_event" ? <Callout tone="look" title={`${sim.id} is waiting`}>{sim.outcome}</Callout> : null}
@@ -215,6 +254,6 @@ function EventPanel({ sims, onDone }: { sims: Simulation[]; onDone: () => void }
           </Button>
         </div>
       </div>
-    </Panel>
+    </section>
   );
 }

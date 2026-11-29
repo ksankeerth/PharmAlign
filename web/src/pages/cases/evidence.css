@@ -1,0 +1,291 @@
+/* Evidence tab: file list, page sheet, citations. Classes prefixed ev-. */
+.ev-grid {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 280px;
+  gap: 20px;
+  align-items: start;
+}
+.ev-grid > * {
+  min-width: 0;
+}
+.ev-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+@media (max-width: 1439px) {
+  .ev-grid {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .ev-aside {
+    grid-column: 2;
+    position: static;
+  }
+}
+@media (max-width: 900px) {
+  .ev-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ev-aside {
+    grid-column: auto;
+  }
+}
+
+/* ---- file list */
+.ev-files-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ev-file {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 11px 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 200ms var(--ease, ease);
+}
+.ev-file:hover {
+  background: var(--row-hover);
+}
+.ev-file[aria-current="true"] {
+  background: var(--accent-soft);
+}
+.ev-file > svg {
+  color: var(--ink-3);
+}
+.ev-file-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ev-file-name {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.ev-file[aria-current="true"] .ev-file-name {
+  font-weight: 600;
+}
+.ev-file-meta {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.ev-file-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-suspect-ic {
+  color: var(--held-ink);
+}
+.ev-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 16px 10px 46px;
+}
+.ev-page-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 200ms, border-color 200ms;
+}
+.ev-page-chip:hover {
+  background: var(--row-hover);
+}
+.ev-page-chip[aria-current="true"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.ev-page-chip-suspect {
+  border-color: var(--held-line);
+  background: var(--held-soft);
+  color: var(--held-ink);
+}
+
+/* ---- viewer */
+.ev-viewer {
+  background: var(--sunken);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ev-viewer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+.ev-viewer-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ev-viewer-name svg {
+  flex: none;
+}
+.ev-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ev-pager input {
+  width: 52px;
+  text-align: center;
+}
+.ev-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 520px;
+  padding: 36px 40px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-on);
+}
+.ev-sheet-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ev-sheet-body {
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ev-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--look-soft);
+  color: var(--look-ink);
+  font-size: 14px;
+}
+
+/* ---- citations */
+.ev-aside {
+  position: sticky;
+  top: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ev-aside h2 {
+  margin: 0;
+  font-family: var(--font-ui, inherit);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ev-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 200ms, background 200ms;
+}
+.ev-cite:hover {
+  border-color: var(--line-strong);
+  background: var(--row-hover);
+  color: var(--ink);
+}
+.ev-cite-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ev-cite-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.ev-cite-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ev-cite-quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ev-basis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.ev-basis-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+.ev-basis-line code {
+  font-size: 12px;
+}
+
+/* Cited pages: a jump list in the viewer's header. The page arrows sit under the page. */
+.ev-cited-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.ev-cited-select {
+  height: 36px;
+  width: auto;
+  min-width: 150px;
+  font-size: var(--fs-sm);
+  background-position: calc(100% - 18px) 16px, calc(100% - 14px) 16px;
+}
+.ev-pager-foot {
+  justify-content: center;
+  padding-top: var(--sp-3);
+}

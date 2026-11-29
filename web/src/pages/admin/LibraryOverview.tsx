@@ -1,7 +1,8 @@
 // What the agents know: the library at a glance, for someone with no regulatory background.
 // Built from the documents the library page already loads: kind, source, language and legal status.
 import type { Document } from "../../api/types";
-import { Icon } from "../../components";
+import type { RefCallback } from "react";
+import "./library.css";
 
 interface Item {
   doc: Document;
@@ -25,7 +26,7 @@ function source(j: string): string {
   return "Other regulators (EU, US, UK and others)";
 }
 
-function kind(t: string): string {
+export function documentCategory(t: string): string {
   return KIND.find(([, test]) => test(t))?.[0] ?? OTHER_KIND;
 }
 
@@ -37,70 +38,82 @@ function tally(values: string[]): [string, number][] {
 
 function Bars({ title, rows, total }: { title: string; rows: [string, number][]; total: number }) {
   return (
-    <div className="lo-bars">
-      <h3>{title}</h3>
-      <ul>
-        {rows.map(([label, n]) => (
-          <li key={label}>
-            <span className="lo-label">{label}</span>
-            <span className="lo-track" aria-hidden="true">
-              <span style={{ width: `${Math.max(3, (n / total) * 100)}%` }} />
-            </span>
-            <span className="lo-n">{n}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="card lib-card" aria-label={title}>
+      <span className="lbl">{title}</span>
+      {rows.map(([label, n]) => (
+        <div key={label} className="lib-bar">
+          <span className="truncate" title={label}>{label}</span>
+          <span className="lib-track" aria-hidden="true">
+            <span style={{ width: `${Math.max(3, (n / total) * 100)}%` }} />
+          </span>
+          <span className="lib-n">{n}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
-export function LibraryOverview({ items }: { items: Item[] | null }) {
+/** Four count tiles, the category picker and where the documents come from. */
+export function LibraryOverview({ items, category, onCategory, categoryAnchor, country = "the active country" }: {
+  items: Item[] | null;
+  category: string;
+  onCategory: (category: string) => void;
+  categoryAnchor?: RefCallback<HTMLElement>;
+  country?: string;
+}) {
   const docs = items ?? [];
   const total = docs.length;
   const inForce = docs.filter((r) => r.legal === "in_force").length;
-  const history = docs.filter((r) => r.legal === "superseded" || r.legal === "repealed").length;
   const publishers = new Set(docs.map((r) => r.doc.issuer)).size;
   const arabic = docs.filter((r) => r.doc.language === "ar").length;
+  const categories = new Map(tally(docs.map((r) => documentCategory(r.doc.doc_type))));
+  const labels = [...KIND.map(([label]) => label), OTHER_KIND];
+  const top = Math.max(1, ...labels.map((l) => categories.get(l) ?? 0));
   const n = (v: number) => (items ? v.toLocaleString() : "…");
 
   return (
-    <section className="lo" aria-labelledby="lo-heading">
-      <header>
-        <h2 id="lo-heading">What the agents know</h2>
-        <p>Every AI finding and answer quotes a passage from these public documents, word for word, with the document's legal status.</p>
-      </header>
-
-      <div className="lo-figures">
-        <div>
-          <strong>{n(total)}</strong>
-          <span>public documents</span>
+    <>
+      <div className="card stats" role="group" aria-label="Library in numbers">
+        <div className="stat">
+          <span className="stat-value">{n(total)}</span>
+          <span className="stat-label">Public documents</span>
         </div>
-        <div>
-          <strong className="lo-pass">{n(inForce)}</strong>
-          <span>in force in the UAE{history ? `, ${history} kept for history only` : ""}</span>
+        <div className="stat">
+          <span className="stat-value" style={{ color: "var(--pass)" }}>{n(inForce)}</span>
+          <span className="stat-label">In force in {country}</span>
         </div>
-        <div>
-          <strong>{n(publishers)}</strong>
-          <span>publishers and regulators</span>
+        <div className="stat">
+          <span className="stat-value">{n(publishers)}</span>
+          <span className="stat-label">Publishers and regulators</span>
         </div>
-        <div>
-          <strong>{items ? (arabic ? 2 : 1) : "…"}</strong>
-          <span>{arabic ? `languages: English and Arabic (${arabic})` : "language: English"}</span>
+        <div className="stat">
+          <span className="stat-value">{items ? (arabic ? 2 : 1) : "…"}</span>
+          <span className="stat-label">{arabic ? "Languages: English and Arabic" : "Language: English"}</span>
         </div>
       </div>
 
-      {items ? (
-        <div className="lo-split">
+      <div className="lib-grid2">
+        {items ? (
           <Bars title="Where they come from" rows={tally(docs.map((r) => source(r.doc.jurisdiction)))} total={total} />
-          <Bars title="What kind they are" rows={tally(docs.map((r) => kind(r.doc.doc_type)))} total={total} />
-        </div>
-      ) : null}
-
-      <p className="lo-how">
-        <Icon name="shield" size={13} />
-        Each document is checked by a person and given a legal status, then split into searchable passages. Agents may rely on law in force; repealed law is
-        kept for history and never applied.
-      </p>
-    </section>
+        ) : (
+          <section className="card lib-card" aria-hidden="true"><span className="lbl">Where they come from</span></section>
+        )}
+        <section ref={categoryAnchor} className="card lib-card" tabIndex={-1} aria-label="Document categories">
+          <span className="lbl">What kind they are</span>
+          {labels.map((label) => {
+            const count = categories.get(label) ?? 0;
+            return (
+              <button type="button" key={label} className="lib-bar" aria-pressed={category === label}
+                disabled={count === 0 && category !== label}
+                onClick={() => onCategory(category === label ? "" : label)}>
+                <span className="truncate" title={label}>{label}</span>
+                <span className="lib-track" aria-hidden="true"><span style={{ width: `${count ? Math.max(3, (count / top) * 100) : 0}%` }} /></span>
+                <span className="lib-n">{n(count)}</span>
+              </button>
+            );
+          })}
+        </section>
+      </div>
+    </>
   );
 }

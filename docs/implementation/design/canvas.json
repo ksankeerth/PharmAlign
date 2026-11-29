@@ -1,0 +1,445 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AdminDocs.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "21 · Document library (Admin)",
+      "w": 1440,
+      "x": 0,
+      "y": 3900
+    },
+    "Adoptions.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "23 · Adoptions",
+      "w": 1440,
+      "x": 3040,
+      "y": 3900
+    },
+    "AgentHealth.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "27 · Agent health",
+      "w": 1440,
+      "x": 0,
+      "y": 5200
+    },
+    "AgentRuns.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "28 · Agent runs",
+      "w": 1440,
+      "x": 1520,
+      "y": 5200
+    },
+    "Ask.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "11 · Ask the assistant",
+      "w": 1440,
+      "x": 1520,
+      "y": 1300
+    },
+    "Audit.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "34 · Audit log",
+      "w": 1440,
+      "x": 10640,
+      "y": 5200
+    },
+    "Build.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "title": "Build rules (for developers)",
+      "w": 1440,
+      "x": 1520,
+      "y": 6500
+    },
+    "Case.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "2 · Case overview",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Check.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "4 · Check with evidence",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "Checks.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "3 · Checks",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Coverage.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "19 · Coverage",
+      "w": 1440,
+      "x": 7600,
+      "y": 2600
+    },
+    "Decisions.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "12 · Decisions",
+      "w": 1440,
+      "x": 3040,
+      "y": 1300
+    },
+    "Demo.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "33 · Demo",
+      "w": 1440,
+      "x": 9120,
+      "y": 5200
+    },
+    "Evidence.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "5 · Evidence",
+      "w": 1440,
+      "x": 6080,
+      "y": 0
+    },
+    "Gaps.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "26 · Policy gaps",
+      "w": 1440,
+      "x": 7600,
+      "y": 3900
+    },
+    "Governed.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "31 · Governed vs ungoverned",
+      "w": 1440,
+      "x": 6080,
+      "y": 5200
+    },
+    "Inbox.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "20 · Notifications",
+      "w": 1440,
+      "x": 9120,
+      "y": 2600
+    },
+    "Incidents.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "18 · Incidents",
+      "w": 1440,
+      "x": 6080,
+      "y": 2600
+    },
+    "Library.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "14 · Document library",
+      "w": 1440,
+      "x": 0,
+      "y": 2600
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "1 · Case queue",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Matches.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "17 · Matches",
+      "w": 1440,
+      "x": 4560,
+      "y": 2600
+    },
+    "Notices.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "16 · Foreign notices",
+      "w": 1440,
+      "x": 3040,
+      "y": 2600
+    },
+    "Packs.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "25 · Packs and versions",
+      "w": 1440,
+      "x": 6080,
+      "y": 3900
+    },
+    "People.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "32 · People and roles",
+      "w": 1440,
+      "x": 7600,
+      "y": 5200
+    },
+    "Promote.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "9 · Promote",
+      "w": 1440,
+      "x": 12160,
+      "y": 0
+    },
+    "Questions.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "7 · Questions to the company",
+      "w": 1440,
+      "x": 9120,
+      "y": 0
+    },
+    "Reconstruct.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "35 · Case reconstruction",
+      "w": 1440,
+      "x": 12160,
+      "y": 5200
+    },
+    "Reviews.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "22 · Document reviews",
+      "w": 1440,
+      "x": 1520,
+      "y": 3900
+    },
+    "Search.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "15 · Knowledge search",
+      "w": 1440,
+      "x": 1520,
+      "y": 2600
+    },
+    "Signing.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "10 · Signing (Decision Maker)",
+      "w": 1440,
+      "x": 0,
+      "y": 1300
+    },
+    "Sims.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "30 · Simulations",
+      "w": 1440,
+      "x": 4560,
+      "y": 5200
+    },
+    "Slots.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "24 · Required slots",
+      "w": 1440,
+      "x": 4560,
+      "y": 3900
+    },
+    "Sources.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "29 · Watch sources",
+      "w": 1440,
+      "x": 3040,
+      "y": 5200
+    },
+    "Spot.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "13 · Spot checks",
+      "w": 1440,
+      "x": 4560,
+      "y": 1300
+    },
+    "States.dc.html": {
+      "expand": "fill",
+      "h": 2450,
+      "title": "States and edge cases (for developers)",
+      "w": 1440,
+      "x": 3040,
+      "y": 6500
+    },
+    "Styles.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "title": "Style guide",
+      "w": 1440,
+      "x": 0,
+      "y": 6500
+    },
+    "Threads.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "6 · Review threads",
+      "w": 1440,
+      "x": 7600,
+      "y": 0
+    },
+    "Timeline.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "8 · Timeline",
+      "w": 1440,
+      "x": 10640,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-27T05:40:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "row1": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Case officer · the core flow",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Decide, ask, sample",
+      "w": 240,
+      "x": 0,
+      "y": 1000
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Knowledge and foreign watch",
+      "w": 240,
+      "x": 0,
+      "y": 2300
+    },
+    "row4": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Admin · knowledge and policy",
+      "w": 240,
+      "x": 0,
+      "y": 3600
+    },
+    "row5": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "Admin · operations and audit",
+      "w": 240,
+      "x": 0,
+      "y": 4900
+    },
+    "row6": {
+      "kind": "title1",
+      "maxW": 4500,
+      "text": "One visual system, and how to build it",
+      "w": 240,
+      "x": 0,
+      "y": 6200
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Case.dc.html",
+    "Checks.dc.html",
+    "Check.dc.html",
+    "Evidence.dc.html",
+    "Threads.dc.html",
+    "Questions.dc.html",
+    "Timeline.dc.html",
+    "Promote.dc.html",
+    "Signing.dc.html",
+    "Ask.dc.html",
+    "Decisions.dc.html",
+    "Spot.dc.html",
+    "Library.dc.html",
+    "Search.dc.html",
+    "Notices.dc.html",
+    "Matches.dc.html",
+    "Incidents.dc.html",
+    "Coverage.dc.html",
+    "Inbox.dc.html",
+    "AdminDocs.dc.html",
+    "Reviews.dc.html",
+    "Adoptions.dc.html",
+    "Slots.dc.html",
+    "Packs.dc.html",
+    "Gaps.dc.html",
+    "AgentHealth.dc.html",
+    "AgentRuns.dc.html",
+    "Sources.dc.html",
+    "Sims.dc.html",
+    "Governed.dc.html",
+    "People.dc.html",
+    "Demo.dc.html",
+    "Audit.dc.html",
+    "Reconstruct.dc.html",
+    "Styles.dc.html",
+    "Build.dc.html",
+    "States.dc.html"
+  ],
+  "pages": [],
+  "title": "PharmAlign — Minimal UI Redesign"
+}

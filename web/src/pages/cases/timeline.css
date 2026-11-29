@@ -1,0 +1,131 @@
+/* Case timeline (case tab). Classes prefixed tl-. Tokens only. */
+.tl-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tl-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+.tl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.tl-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms, background-color 200ms;
+}
+.tl-sort:hover {
+  color: var(--ink);
+}
+.tl-days {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-day {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: start;
+}
+.tl-date {
+  padding-top: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.tl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 10px;
+  list-style: none;
+}
+.tl-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: start;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 200ms;
+}
+a.tl-row:hover {
+  background: var(--row-hover);
+  color: var(--ink);
+}
+a.tl-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tl-ic {
+  background: var(--sunken);
+  color: var(--ink-4);
+}
+.tl-ic-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tl-ic-pass {
+  background: var(--pass-soft);
+  color: var(--pass);
+}
+.tl-ic-look {
+  background: var(--look-soft);
+  color: var(--look);
+}
+.tl-ic-held,
+.tl-ic-error {
+  background: var(--held-soft);
+  color: var(--held);
+}
+.tl-main {
+  min-width: 0;
+  padding-top: 5px;
+}
+.tl-text {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.tl-who {
+  margin: 2px 0 0;
+}
+.tl-time {
+  font-variant-numeric: tabular-nums;
+}
+.tl-go {
+  padding-top: 9px;
+  color: var(--ink-4);
+}
+@media (max-width: 900px) {
+  .tl-day {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+}

@@ -10,29 +10,29 @@ test.beforeAll(async ({ request }) => {
 test.describe("foreign watch", () => {
   test("dismissing a match needs a reason and removes it from the open list", async ({ page }) => {
     await open(page, "/watch/matches", PEOPLE.alex);
-    await expect(main(page).getByText("Matches (4)")).toBeVisible();
-    const row = main(page).getByRole("row").filter({ hasText: "Licence lic-0030" });
-    await row.getByRole("button", { name: "Dismiss" }).click();
+    await expect(main(page).getByRole("button", { name: /^Open\s?4$/ })).toBeVisible();
+    const row = main(page).locator(".tbl-row").filter({ hasText: "Licence lic-0030" });
+    await row.getByRole("button", { name: "Dismiss…" }).click();
     const confirm = dialog(page).getByRole("button", { name: "Dismiss match" });
     await expect(confirm).toBeDisabled();
     await dialog(page).getByLabel(/Why does this notice not affect it/).fill("Plant 7 is not the site on this licence.");
     await confirm.click();
     await expect(page.getByText("Match dismissed. The reason is saved in the audit log.")).toBeVisible();
-    await expect(main(page).getByText("Matches (3)")).toBeVisible();
-    await expect(main(page).getByRole("row").filter({ hasText: "Licence lic-0030" })).toHaveCount(0);
-    await main(page).getByLabel("Show").selectOption("dismissed");
-    await expect(main(page).getByRole("row").filter({ hasText: "Licence lic-0030" })).toHaveCount(1);
+    await expect(main(page).getByRole("button", { name: /^Open\s?3$/ })).toBeVisible();
+    await expect(main(page).locator(".tbl-row").filter({ hasText: "Licence lic-0030" })).toHaveCount(0);
+    await main(page).getByRole("button", { name: /^Dismissed/ }).click();
+    await expect(main(page).locator(".tbl-row").filter({ hasText: "Licence lic-0030" })).toHaveCount(1);
   });
 
   test("opening a re-review creates a case linked to the match", async ({ page }) => {
     await open(page, "/watch/matches", PEOPLE.alex);
-    const row = main(page).getByRole("row").filter({ hasText: "Case CASE-1048" });
-    await row.getByRole("button", { name: "Open re-review" }).click();
+    const row = main(page).locator(".tbl-row").filter({ hasText: "CASE-1048" });
+    await row.getByRole("button", { name: "Open re-review…" }).click();
     await dialog(page).getByLabel(/What should the re-review look at/).fill("Check whether the reliance basis still holds after the suspension.");
     await dialog(page).getByRole("button", { name: "Open re-review" }).click();
     await expect(main(page).getByText(/Re-review opened as /)).toBeVisible();
-    await main(page).getByLabel("Show").selectOption("rereview_opened");
-    await expect(main(page).getByRole("row").filter({ hasText: "Case CASE-1048" })).toHaveCount(1);
+    await main(page).getByRole("button", { name: /^Re-review opened/ }).click();
+    await expect(main(page).locator(".tbl-row").filter({ hasText: "CASE-1048" })).toHaveCount(1);
   });
 });
 

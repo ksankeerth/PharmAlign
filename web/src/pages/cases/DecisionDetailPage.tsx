@@ -6,22 +6,25 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import type { Proposal } from "../../api/types";
 import { useSession } from "../../app/session";
-import { Button, ButtonLink, Callout, ErrorState, Field, FingerprintNote, KeyValue, PageHeader, Panel, Select, SkeletonLines, SyntheticTag, Table, TextArea, TextInput, useToast } from "../../components";
+import { Button, ButtonLink, Callout, ErrorState, Field, FingerprintNote, KeyValue, PageHeader, Select, SkeletonLines, TextArea, TextInput, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
 import { formatDateTime, formatRelative } from "../../lib/format";
 import { humanize, ROLE_LABEL } from "../../lib/labels";
 import { ActionDialog, DECISION_TYPE, DecisionStatePill, LEGAL_EFFECT, Refusal, useNames } from "./shared";
 import { actsAs } from "../../lib/roles";
+import "./decisions.css";
+
+// TODO(api): an automatic "read the record back" action has no endpoint (POST /api/v1/proposals/{id}/read-back) — see docs/implementation/BACKEND_GAPS.md.
 
 /** queued, sent, then acknowledged, unknown or rejected. */
 function RecordSteps({ proposal }: { proposal: Proposal }) {
   const s = proposal.state;
   const sent = s !== "queued";
   return (
-    <ol className="cw-steps" aria-label="Government record progress">
-      <li className={s === "queued" ? "cw-step-now" : "cw-step-done"}>Queued</li>
-      <li className={s === "sent" ? "cw-step-now" : sent ? "cw-step-done" : ""}>Sent</li>
-      {s === "unknown" ? <li className="cw-step-unknown">Outcome unknown</li> : s === "rejected" ? <li className="cw-step-bad">Rejected</li> : <li className={s === "acknowledged" ? "cw-step-done" : ""}>Acknowledged</li>}
+    <ol className="dc-steps" aria-label="Government record progress">
+      <li className={s === "queued" ? "now" : "done"}>Queued</li>
+      <li className={s === "sent" ? "now" : sent ? "done" : ""}>Sent</li>
+      {s === "unknown" ? <li className="unknown">Outcome unknown</li> : s === "rejected" ? <li className="bad">Rejected</li> : <li className={s === "acknowledged" ? "done" : ""}>Acknowledged</li>}
     </ol>
   );
 }
@@ -52,7 +55,7 @@ function ReadBack({ proposal }: { proposal: Proposal }) {
         }
       }}
     >
-      <p className="small" style={{ margin: 0 }}>
+      <p className="sub" style={{ margin: 0 }}>
         Read the government record, then record what it says. Nothing is retried until a person has checked: a blind retry could apply it twice.
       </p>
       <div className="grid-2">
@@ -106,7 +109,7 @@ export default function DecisionDetailPage() {
   const canReadBack = actsAs(view, "case_officer") && p && (p.state === "unknown" || p.state === "sent");
 
   return (
-    <div className="stack">
+    <div className="dc-page">
       <PageHeader
         eyebrow={d.id}
         breadcrumbs={[
@@ -114,12 +117,7 @@ export default function DecisionDetailPage() {
           { label: d.id },
         ]}
         title={`${DECISION_TYPE[d.type]}: ${medicine.data?.name ?? d.case_id}`}
-        status={
-          <>
-            <DecisionStatePill state={d.state} />
-            <SyntheticTag />
-          </>
-        }
+        status={<DecisionStatePill state={d.state} />}
         subtitle={<Link to={`/cases/${d.case_id}`}>{d.case_id}</Link>}
         actions={<ButtonLink to={`/cases/${d.case_id}/timeline`} icon="history">Case timeline</ButtonLink>}
       />
@@ -131,12 +129,12 @@ export default function DecisionDetailPage() {
           <div className="stack-sm">
             <span>The record update is paused. Nothing reaches the government system until a Decision Maker reconfirms or revokes this decision.</span>
             {canHoldAct ? (
-              <div className="row">
+              <div className="dc-actions">
                 <Button variant="primary" icon="check" onClick={() => setDialog("reconfirm")}>
-                  Reconfirm
+                  Reconfirm…
                 </Button>
                 <Button variant="danger" icon="ban" onClick={() => setDialog("revoke")}>
-                  Revoke
+                  Revoke…
                 </Button>
               </div>
             ) : actsAs(view, "case_officer") ? (
@@ -162,77 +160,119 @@ export default function DecisionDetailPage() {
         </Callout>
       ) : null}
 
-      <div className="cw-split">
-        <div className="stack">
-          <Panel title="Decision">
-            <KeyValue
-              columns={2}
-              items={[
-                { label: "Type", value: DECISION_TYPE[d.type] },
-                { label: "Legal effect", value: LEGAL_EFFECT[d.legal_effect] },
-                { label: "Recommendation", value: `v${d.recommendation_version}: ${d.accepts_recommendation ? "accepted" : "overridden"}` },
-                { label: "Reason", value: d.reason },
-                ...(d.foreign_status_reason ? [{ label: "Why signed without foreign status", value: d.foreign_status_reason }] : []),
-                { label: "Conditions", value: d.conditions.length ? d.conditions.join("; ") : null },
-                { label: "Case status", value: detail.data ? humanize(detail.data.status) : null },
-              ]}
-            />
-          </Panel>
+      <div className="dc-grid">
+        <div className="dc-col">
+          <section className="card" aria-labelledby="dc-decision">
+            <div className="dc-card-head">
+              <h2 id="dc-decision">Decision</h2>
+            </div>
+            <div className="dc-card-body">
+              {d.reason ? <p className="serif dc-reason">{d.reason}</p> : null}
+              <KeyValue
+                columns={2}
+                items={[
+                  { label: "Type", value: DECISION_TYPE[d.type] },
+                  { label: "Legal effect", value: LEGAL_EFFECT[d.legal_effect] },
+                  { label: "Recommendation", value: `v${d.recommendation_version}: ${d.accepts_recommendation ? "accepted" : "overridden"}` },
+                  ...(d.foreign_status_reason ? [{ label: "Why signed without foreign status", value: d.foreign_status_reason }] : []),
+                  { label: "Conditions", value: d.conditions.length ? d.conditions.join("; ") : null },
+                  { label: "Case status", value: detail.data ? humanize(detail.data.status) : null },
+                ]}
+              />
+            </div>
+          </section>
 
-          <Panel title={`Signers (${d.signers.length})`} padded={false}>
-            <Table
-              caption="People who signed this decision"
-              dense
-              rows={d.signers}
-              rowKey={(s) => s.person_id + s.signed_at}
-              columns={[
-                { key: "who", header: "Person", render: (s) => <span className="small strong">{names(s.person_id)}</span> },
-                { key: "role", header: "Role", render: (s) => <span className="small">{ROLE_LABEL[s.role]}</span> },
-                { key: "at", header: "Signed", render: (s) => <span className="small" title={formatDateTime(s.signed_at)}>{formatDateTime(s.signed_at)} ({formatRelative(s.signed_at)})</span> },
-              ]}
-            />
-          </Panel>
-
-          <Panel title="Government record">
-            {d.proposal_id && p ? (
-              <div className="stack">
-                <RecordSteps proposal={p} />
-                <KeyValue
-                  columns={2}
-                  items={[
-                    { label: "Action", value: humanize(p.action) },
-                    { label: "Government reference", value: p.gov_ref, mono: true },
-                    { label: "Attempts", value: String(p.attempts) },
-                    { label: "Idempotency key", value: p.idempotency_key, mono: true },
-                    { label: "Last updated", value: formatDateTime(p.updated_at) },
-                    { label: "Last error", value: p.last_error },
-                  ]}
-                />
-                {canReadBack ? (
-                  <Panel title="Read back and record the outcome">
-                    <ReadBack proposal={p} />
-                  </Panel>
-                ) : null}
+          <section className="card" aria-labelledby="dc-signers">
+            <div className="dc-card-head">
+              <h2 id="dc-signers">Signers ({d.signers.length})</h2>
+            </div>
+            <div className="tbl" style={{ ["--tbl-cols" as string]: "40px minmax(0, 1fr) 150px 220px" }}>
+              <div className="tbl-head" aria-hidden="true">
+                <span />
+                <span>Person</span>
+                <span>Role</span>
+                <span>Signed</span>
               </div>
-            ) : d.proposal_id ? (
-              <SkeletonLines lines={3} />
-            ) : (
-              <p className="small muted" style={{ margin: 0 }}>
-                No government record is needed for this decision.
-              </p>
-            )}
-          </Panel>
+              {d.signers.length === 0 ? (
+                <div className="tbl-row">
+                  <span className="sub" style={{ gridColumn: "1 / -1" }}>Nobody has signed yet.</span>
+                </div>
+              ) : (
+                d.signers.map((sg) => (
+                  <div className="tbl-row" key={sg.person_id + sg.signed_at}>
+                    <span className="dc-signer-av" aria-hidden="true">
+                      {names(sg.person_id)
+                        .split(" ")
+                        .map((w) => w[0])
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <span className="truncate" style={{ fontWeight: 600 }} title={names(sg.person_id)}>
+                      {names(sg.person_id)}
+                    </span>
+                    <span className="truncate">{ROLE_LABEL[sg.role]}</span>
+                    <span className="sub truncate" title={formatDateTime(sg.signed_at)}>
+                      {formatDateTime(sg.signed_at)} ({formatRelative(sg.signed_at)})
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          <section className="card" aria-labelledby="dc-record">
+            <div className="dc-card-head">
+              <h2 id="dc-record">Government record</h2>
+            </div>
+            <div className="dc-card-body">
+              {d.proposal_id && p ? (
+                <>
+                  <RecordSteps proposal={p} />
+                  <KeyValue
+                    columns={2}
+                    items={[
+                      { label: "Action", value: humanize(p.action) },
+                      { label: "Government reference", value: p.gov_ref, mono: true },
+                      { label: "Attempts", value: String(p.attempts) },
+                      { label: "Idempotency key", value: p.idempotency_key, mono: true },
+                      { label: "Last updated", value: formatDateTime(p.updated_at) },
+                      { label: "Last error", value: p.last_error },
+                    ]}
+                  />
+                  {canReadBack ? (
+                    <div className="dc-sub-card">
+                      <h3>Read back and record the outcome</h3>
+                      {/* TODO(api): an automatic read-back (POST /api/v1/proposals/{id}/read-back) does not exist yet — see docs/implementation/BACKEND_GAPS.md. Until then a person reads the record and records what it says. */}
+                      <div className="dc-actions">
+                        <Button variant="ghost" icon="refresh" disabled title="Not available yet: the server cannot read the government record back by itself. Read it, then record the outcome below.">
+                          Read the record back
+                        </Button>
+                        <span className="sub">Not available yet. Read the record yourself, then record what it says.</span>
+                      </div>
+                      <ReadBack proposal={p} />
+                    </div>
+                  ) : null}
+                </>
+              ) : d.proposal_id ? (
+                <SkeletonLines lines={3} />
+              ) : (
+                <p className="sub">No government record is needed for this decision.</p>
+              )}
+            </div>
+          </section>
         </div>
 
-        <aside className="stack cw-rail" aria-label="Signed fingerprint">
-          <Panel title="What was signed">
-            <div className="stack-sm">
-              <FingerprintNote fingerprint={d.signed_payload_hash} label="Signed fingerprint" />
-              <p className="xsmall muted" style={{ margin: 0 }}>
-                This covers the checks, waivers, recommendation, pack and snapshot as they stood when it was signed. The case is frozen from then on: late results are stored and ignored.
-              </p>
+        <aside className="dc-col dc-aside" aria-label="Signed fingerprint">
+          <section className="card" aria-labelledby="dc-signed">
+            <div className="dc-card-head">
+              <h2 id="dc-signed">What was signed</h2>
             </div>
-          </Panel>
+            <div className="dc-card-body">
+              <FingerprintNote fingerprint={d.signed_payload_hash} label="Signed fingerprint" />
+              <p className="sub">This covers the checks, waivers, recommendation, pack and snapshot as they stood when it was signed. The case is frozen from then on: late results are stored and ignored.</p>
+            </div>
+          </section>
         </aside>
       </div>
 

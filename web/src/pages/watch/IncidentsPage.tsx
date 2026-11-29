@@ -2,14 +2,17 @@
 // one incident so it is handled once instead of as many separate alerts.
 import { useEffect, useMemo } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { api, type WatchIncident } from "../../api";
+import { api, type WatchIncident, type WatchMatch } from "../../api";
 import { useSession } from "../../app/session";
-import { Callout, type Column, EmptyState, ErrorState, PageHeader, Panel, Pill, SeverityBadge, SkeletonLines, Table } from "../../components";
+import { EmptyState, ErrorState, Icon, PageHeader, Pill, SeverityBadge, SkeletonBlock } from "../../components";
 import { useApi } from "../../hooks/useApi";
-import { type WatchMatch } from "../../api";
-import { Basis, ConfidencePill, MatchActions, MatchStatusPill, TargetLabel } from "./shared";
-import "./watch.css";
+import { formatDate } from "../../lib/format";
+import { ConfidenceChip } from "./MatchesPage";
+import { MatchActions, MatchStatusPill } from "./shared";
+import "./incidents.css";
 import { actsAs } from "../../lib/roles";
+
+const COLS = "minmax(0, 1fr) 110px 190px 250px";
 
 export default function IncidentsPage() {
   const { view } = useSession();
@@ -17,74 +20,130 @@ export default function IncidentsPage() {
   const incidents = useApi(() => api.listIncidents({ limit: 200 }), []);
   const matches = useApi(() => api.listMatches({ limit: 200 }), []);
   const notices = useApi(() => api.listNotices({ limit: 200 }), []);
+  const licences = useApi(() => api.listLicences({ limit: 200 }), []);
+  const medicines = useApi(() => api.listMedicines({ limit: 200 }), []);
   const byNotice = useMemo(() => new Map((notices.data?.items ?? []).map((n) => [n.id, n])), [notices.data]);
+  const medName = useMemo(() => {
+    const med = new Map((medicines.data?.items ?? []).map((m) => [m.id, m.name]));
+    return new Map((licences.data?.items ?? []).map((l) => [l.id, med.get(l.medicine_id)]));
+  }, [licences.data, medicines.data]);
   const items = incidents.data?.items ?? [];
+  const canAct = actsAs(view, "case_officer");
 
   useEffect(() => {
     if (!hash || !incidents.data) return;
     document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
   }, [hash, incidents.data]);
 
-  const cols: Column<WatchMatch>[] = [
-    { key: "t", header: "Licence or case", render: (m) => <div className="title-cell"><TargetLabel m={m} /><Basis items={m.match_basis} /></div> },
-    { key: "c", header: "Confidence", render: (m) => <ConfidencePill c={m.match_confidence} /> },
-    { key: "s", header: "Status", render: (m) => <MatchStatusPill s={m.status} />, hideBelow: 900 },
-    { key: "a", header: "Decision", render: (m) => <MatchActions match={m} noticeTitle={byNotice.get(m.notice_id)?.title} canAct={actsAs(view, "case_officer")} />, align: "right" },
-  ];
-
   return (
-    <div className="stack">
-      <PageHeader title="Incidents" subtitle="One event that touches many licences is handled as one incident, not as a pile of separate alerts." />
-      <Callout tone="accent" title="Why group">
-        When a manufacturing site fails an inspection, every licence made there matches at once. The incident keeps the burst together; each match still needs its own decision from a person.
-      </Callout>
+    <div className="in-page">
+      <PageHeader title="Incidents" subtitle="One event that touches many licences is handled as one incident, not a pile of separate alerts." />
       {incidents.error ? <ErrorState error={incidents.error} onRetry={incidents.reload} /> : null}
-      {!incidents.data && !incidents.error ? <SkeletonLines lines={5} /> : null}
+      {!incidents.data && !incidents.error ? <SkeletonBlock height={260} /> : null}
       {incidents.data && !items.length ? (
-        <Panel>
+        <section className="card">
           <EmptyState title="No incidents" icon="layers">A burst of matches from one notice is grouped here.</EmptyState>
-        </Panel>
+        </section>
       ) : null}
       {items.map((inc) => (
-        <IncidentPanel key={inc.id} inc={inc} matches={(matches.data?.items ?? []).filter((m) => m.notice_id === inc.notice_id)} loading={matches.loading && !matches.data} title={byNotice.get(inc.notice_id)?.title} columns={cols} />
+        <IncidentCard
+          key={inc.id}
+          inc={inc}
+          matches={(matches.data?.items ?? []).filter((m) => m.notice_id === inc.notice_id)}
+          loading={matches.loading && !matches.data}
+          notice={byNotice.get(inc.notice_id)}
+          medName={medName}
+          canAct={canAct}
+        />
       ))}
+      {items.length ? (
+        <div className="in-note">
+          <Icon name="layers" size={18} />
+          <span>Grouping keeps the burst together. Each licence still needs its own decision from a person.</span>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function IncidentPanel({ inc, matches, loading, title, columns }: { inc: WatchIncident; matches: WatchMatch[]; loading: boolean; title?: string; columns: Column<WatchMatch>[] }) {
-  const openCount = matches.filter((m) => m.status === "open").length;
+function IncidentCard({
+  inc,
+  matches,
+  loading,
+  notice,
+  medName,
+  canAct,
+}: {
+  inc: WatchIncident;
+  matches: WatchMatch[];
+  loading: boolean;
+  notice?: { title: string; regulator: string; published_on?: string | null };
+  medName: Map<string, string | undefined>;
+  canAct: boolean;
+}) {
+  const waiting = matches.filter((m) => m.status === "open").length;
+  const heading = notice?.title ?? inc.notice_id;
   return (
-    <Panel
-      id={inc.id}
-      title={
-        <span className="row">
-          Incident {inc.id}
-          <SeverityBadge severity={inc.severity} />
-          <Pill tone={inc.status === "open" ? "look" : "neutral"} size="sm">{inc.status === "open" ? "Open" : "Closed"}</Pill>
-        </span>
-      }
-      padded={false}
-    >
-      <div className="incident-head" style={{ padding: "var(--sp-3) var(--sp-4)" }}>
-        <div>
-          <div className="muted small">Site</div>
-          <div className="strong">{inc.site ?? "Not named"}</div>
+    <section className="card in-card" id={inc.id} aria-label={`Incident ${inc.id}`}>
+      <div className="in-head">
+        <div className="in-head-main">
+          <span className="in-chips">
+            <SeverityBadge severity={inc.severity} />
+            <Pill tone="neutral" size="sm">{inc.status === "open" ? "Open" : "Closed"}</Pill>
+            <span className="in-code">{inc.id}</span>
+          </span>
+          <h2 className="serif in-title">{heading}</h2>
+          <Link to={`/watch/notices/${inc.notice_id}`} className="sub truncate">
+            {notice ? `${inc.site ? `${inc.site} · ` : ""}${notice.regulator}${notice.published_on ? ` · ${formatDate(notice.published_on)}` : ""}` : inc.notice_id}
+          </Link>
         </div>
-        <div>
-          <div className="muted small">Licences matched</div>
-          <div className="strong">{inc.match_count}</div>
-        </div>
-        <div>
-          <div className="muted small">Still waiting for a person</div>
-          <div className="strong">{openCount}</div>
-        </div>
-        <div>
-          <div className="muted small">Notice</div>
-          <Link to={`/watch/notices/${inc.notice_id}`}>{title ?? inc.notice_id}</Link>
+        <div className="in-nums">
+          <span className="serif in-num">{inc.match_count}</span>
+          <span className={`serif in-num ${waiting ? "in-num-look" : ""}`}>{loading ? "–" : waiting}</span>
+          <span className="sub">licences matched</span>
+          <span className="sub">waiting for a person</span>
         </div>
       </div>
-      <Table caption={`Matches in incident ${inc.id}`} dense rows={loading ? undefined : matches} loading={loading} rowKey={(m) => m.id} columns={columns} empty={<EmptyState title="No matches" />} />
-    </Panel>
+      <div className="tbl" style={{ ["--tbl-cols" as string]: COLS }}>
+        <div className="tbl-head">
+          <span>Licence or case</span>
+          <span>Confidence</span>
+          <span>Status</span>
+          <span style={{ textAlign: "right" }}>Your decision</span>
+        </div>
+        {loading ? <SkeletonBlock height={64} /> : null}
+        {!loading && !matches.length ? <EmptyState title="No matches in this incident" /> : null}
+        {matches.map((m) => {
+          const med = m.target_type === "licence" && m.target_id ? medName.get(m.target_id) : undefined;
+          return (
+            <div key={m.id} className="tbl-row hov">
+              <span className="in-cell">
+                <span className="in-name truncate">
+                  {m.target_type === "case" && m.target_id ? (
+                    <Link to={`/cases/${m.target_id}`}>Case {m.target_id}</Link>
+                  ) : m.target_id ? (
+                    `${m.target_type === "licence" ? "Licence" : "Site"} ${m.target_id}`
+                  ) : (
+                    "No match, stored only"
+                  )}
+                </span>
+                <span className="sub truncate" title={med ?? m.match_basis.join(" · ")}>
+                  {med ?? (m.match_basis.join(" · ") || "No basis recorded")}
+                </span>
+              </span>
+              <span>
+                <ConfidenceChip c={m.match_confidence} />
+              </span>
+              <span>
+                <MatchStatusPill s={m.status} />
+              </span>
+              <span className="in-act">
+                <MatchActions match={m} noticeTitle={notice?.title} canAct={canAct} />
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

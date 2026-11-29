@@ -42,7 +42,7 @@ test("the skip link moves focus to the page content", async ({ page }) => {
 
 test("a confirm dialog traps focus, closes on Escape and gives focus back", async ({ page }) => {
   await open(page, "/cases/CASE-1043/checks/cr-1043-pv-01", PEOPLE.alex);
-  const trigger = main(page).getByRole("button", { name: "Waive with a reason" });
+  const trigger = main(page).getByRole("button", { name: "Waive, with a reason…" });
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
@@ -63,7 +63,7 @@ test("a confirm dialog traps focus, closes on Escape and gives focus back", asyn
 
 test("typing in a dialog is not interrupted when the page behind it reloads", async ({ page }) => {
   await open(page, "/cases/CASE-1043/checks/cr-1043-pv-01", PEOPLE.alex);
-  await main(page).getByRole("button", { name: "Waive with a reason" }).click();
+  await main(page).getByRole("button", { name: "Waive, with a reason…" }).click();
   const reason = dialog(page).getByLabel(/Reason/);
   await reason.fill("The wording differs");
   await page.waitForTimeout(0);
@@ -85,7 +85,7 @@ test("a side panel traps focus and gives it back", async ({ page }) => {
   }
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
-  expect(await page.evaluate(() => document.activeElement?.closest("tr")?.textContent ?? "")).toContain("G-S05");
+  expect(await page.evaluate(() => document.activeElement?.closest("[role='row']")?.textContent ?? "")).toContain("G-S05");
 });
 
 test("the person menu works with the keyboard", async ({ page }) => {
@@ -111,7 +111,7 @@ test("a case can be opened and a check promoted to confirmed using only the keyb
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/cases\/CASE-1043/);
   await settled(page);
-  await main(page).getByRole("link", { name: /^Checks/ }).focus();
+  await page.getByRole("navigation", { name: "Case sections" }).getByRole("link", { name: /^Checks/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/checks$/);
   await settled(page);
@@ -119,7 +119,7 @@ test("a case can be opened and a check promoted to confirmed using only the keyb
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/cr-1043-pv-01/);
   await settled(page);
-  await main(page).getByRole("button", { name: "Confirm", exact: true }).focus();
+  await main(page).getByRole("button", { name: "Confirm the finding" }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole("checkbox", { name: /I read the evidence/ }).focus();

@@ -1,9 +1,12 @@
-// The Knowledge Assistant's side panel. Anyone can ask the knowledge base from any page. On a case page it can also
+// The Knowledge Assistant, a drawer over the page. Anyone can ask the knowledge base from any page. On a case page it can also
 // answer about that case, with a switch between the two. It explains and never decides: nothing here changes a status.
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import { api } from "../../api";
 import type { AssistantEvent } from "../../api/types";
-import { Button, Callout, ErrorState, Icon, Pill, Select, TextArea } from "../../components";
+import { Button, Callout, ErrorState, Icon, LEGAL_LABEL, Pill, Select, TextArea } from "../../components";
+import { useFocusTrap } from "../../components/useFocusTrap";
 import { useApi } from "../../hooks/useApi";
 import { checkStarters } from "../../lib/assistantStarters";
 import { CHECK_STATUS_LABEL } from "../../lib/labels";
@@ -32,10 +35,25 @@ const CASE_VIEWS = ["case_officer", "decision_maker", "auditor"];
 type Message = Extract<AssistantEvent, { type: "message" }>;
 type NoSource = Extract<AssistantEvent, { type: "no_source" }>;
 
+function FinalText({ text }: { text: string }) {
+  const { lead, rest } = splitLead(text);
+  return lead ? (
+    <>
+      <p className="serif as-lead">{lead}</p>
+      <p className="as-text">{rest}</p>
+    </>
+  ) : (
+    <p className="as-text">{text}</p>
+  );
+}
+
 function Suggestions({ items, onAsk, disabled }: { items: string[]; onAsk: (q: string) => void; disabled: boolean }) {
   if (!items.length) return null;
   return (
-    <div className="as-suggest" role="group" aria-label="Suggested questions">
+    <div className="as-suggest" role="group" aria-label="You could also ask">
+      <span className="lbl" aria-hidden="true">
+        You could also ask
+      </span>
       {items.map((s) => (
         <button key={s} type="button" className="as-chip" onClick={() => onAsk(s)} disabled={disabled}>
           {s}
@@ -45,16 +63,18 @@ function Suggestions({ items, onAsk, disabled }: { items: string[]; onAsk: (q: s
   );
 }
 
-function NoSourceCard({ event }: { event: NoSource }) {
+const GAP_VIEWS = ["process_owner", "platform_admin"];
+
+/** "No source in force answers this" is an answer, not an error: it lists what was searched and what to do next. */
+function NoSourceCard({ event, question, canSeeGaps, onRephrase }: { event: NoSource; question: string; canSeeGaps: boolean; onRephrase: (q: string) => void }) {
+  const searched = event.searches_tried.map((t) => t.search).filter(Boolean);
   return (
     <section className="as-nosource" aria-label="No source found">
-      <div className="as-nosource-head">
-        <Icon name="ban" size={16} />
-        <strong>No source found</strong>
-      </div>
-      {event.detail ? <p>{event.detail}</p> : null}
-      <div className="as-tried">
-        <div className="as-tried-title">Searches tried</div>
+      <p className="serif as-nosource-head">No source in force answers this.</p>
+      {event.detail ? <p className="as-nosource-detail">{event.detail}</p> : null}
+      {searched.length ? <p className="sub as-nosource-searched">Searched: {searched.map((q) => `\u201C${q}\u201D`).join(", ")}.</p> : null}
+      <details className="as-tried">
+        <summary>Searches tried</summary>
         <ol>
           {event.searches_tried.map((t, i) => (
             <li key={i}>
@@ -66,12 +86,84 @@ function NoSourceCard({ event }: { event: NoSource }) {
             </li>
           ))}
         </ol>
+      </details>
+      <div className="as-nosource-actions">
+        <Button size="sm" variant="ghost" icon="edit" onClick={() => onRephrase(question)}>
+          Rephrase
+        </Button>
+        {canSeeGaps ? (
+          // TODO(api): reporting a possible gap from an Ask answer has no endpoint, so this opens the gaps page — see docs/implementation/BACKEND_GAPS.md
+          <Link to="/owner/gaps" className="btn btn-ghost btn-sm">
+            Report a possible gap
+          </Link>
+        ) : (
+          <Button size="sm" variant="ghost" disabled title="Only a process owner can report a gap. Tell yours.">
+            Report a possible gap
+          </Button>
+        )}
       </div>
     </section>
   );
 }
 
-function Answer({ turn, caseId, canOpenNotice, onAsk, busy, inCase, latest }: { turn: Turn; caseId: string | null; canOpenNotice: boolean; onAsk: (q: string) => void; busy: boolean; inCase: boolean; latest: boolean }) {
+/** Seconds since the question was sent. A case question can take up to 75 s, so the wait shows a clock. */
+function WaitClock({ since, inCase }: { since: number; inCase: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.round((now - since) / 1000));
+  return (
+    <div className="as-wait" role="status">
+      <span className="as-wait-row">
+        <span className="as-wait-ic" aria-hidden="true">
+          <Icon name="loader" size={14} spin />
+        </span>
+        {inCase ? "Reading the case\u2026" : "Searching the knowledge base\u2026"} <span className="as-wait-s">{s} s</span>
+      </span>
+      {inCase ? (
+        <>
+          <span className="as-wait-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, (s / 75) * 100)}%` }} />
+          </span>
+          <span className="sub as-wait-note">Questions about a case can take up to a minute.</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** The answer's first short sentence leads in the serif face, as on the board. */
+function splitLead(text: string): { lead: string | null; rest: string } {
+  const m = text.match(/^(.{4,90}?[.!?])\s+(\S[\s\S]*)$/);
+  return m ? { lead: m[1], rest: m[2] } : { lead: null, rest: text };
+}
+
+/** Old and new law side by side when an answer cites both. Dates are not in the API yet. */
+function LawTimeline({ citations }: { citations: Message["citations"] }) {
+  const old = citations.find((c) => c.source === "knowledge" && c.legal_status === "superseded");
+  const now = citations.find((c) => c.source === "knowledge" && c.legal_status === "in_force");
+  if (!old || !now) return null;
+  // TODO(api): in-force dates (in_force_from, in_force_until) on AssistantCitation, so each line can read "2019 \u2013 1 Jan 2025" and "Since 2 Jan 2025" — see docs/implementation/BACKEND_GAPS.md
+  return (
+    <ol className="as-law card" aria-label="Which law replaced which">
+      {[old, now].map((c, i) => (
+        <li key={c.anchor} className={i === 0 ? "as-law-old" : "as-law-new"}>
+          <span className="as-law-dot" aria-hidden="true" />
+          <span className="as-law-title truncate" title={c.title}>
+            {c.title}
+          </span>
+          <Pill tone={i === 0 ? "neutral" : "pass"} size="sm">
+            {LEGAL_LABEL[c.legal_status ?? "in_force"]}
+          </Pill>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, busy, inCase, latest }: { turn: Turn; caseId: string | null; canOpenNotice: boolean; canSeeGaps: boolean; onAsk: (q: string) => void; onRephrase: (q: string) => void; busy: boolean; inCase: boolean; latest: boolean }) {
   const final = turn.events.find((e): e is Message => e.type === "message");
   const none = turn.events.find((e): e is NoSource => e.type === "no_source");
   const streamed = turn.events.flatMap((e) => (e.type === "text_delta" ? [e.text] : [])).join("");
@@ -97,19 +189,19 @@ function Answer({ turn, caseId, canOpenNotice, onAsk, busy, inCase, latest }: { 
           </Pill>
         )
       ) : null}
-      {final ? <p className="as-text">{final.text}</p> : streamed && !none ? <p className="as-text">{streamed}<span className="as-caret" aria-hidden="true" /></p> : null}
-      {waiting ? (
-        <p className="as-thinking muted small">
-          <Icon name="loader" size={13} spin /> Searching the knowledge base...
-        </p>
-      ) : null}
+      {final ? <FinalText text={final.text} /> : streamed && !none ? <p className="as-text">{streamed}<span className="as-caret" aria-hidden="true" /></p> : null}
+      {waiting ? <WaitClock since={turn.startedAt ?? Date.now()} inCase={inCase} /> : null}
+      {final ? <LawTimeline citations={final.citations} /> : null}
       {final?.citations.length ? (
-        <div className="as-cites" role="list" aria-label="Sources">
-          {final.citations.map((c) => (
-            <div role="listitem" key={c.anchor + c.quote}>
-              <CitationCard citation={c} caseId={caseId} canOpenNotice={canOpenNotice} />
-            </div>
-          ))}
+        <div className="as-sources">
+          <span className="lbl">Sources</span>
+          <div className="as-cites" role="list" aria-label="Sources">
+            {final.citations.map((c) => (
+              <div role="listitem" key={c.anchor + c.quote}>
+                <CitationCard citation={c} caseId={caseId} canOpenNotice={canOpenNotice} />
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
       {final && final.unverified > 0 ? (
@@ -117,7 +209,7 @@ function Answer({ turn, caseId, canOpenNotice, onAsk, busy, inCase, latest }: { 
           <Icon name="alert-triangle" size={12} /> {final.unverified} citation{final.unverified === 1 ? " was" : "s were"} left out because the quote could not be checked against its source.
         </p>
       ) : null}
-      {none ? <NoSourceCard event={none} /> : null}
+      {none ? <NoSourceCard event={none} question={turn.message} canSeeGaps={canSeeGaps} onRephrase={onRephrase} /> : null}
       {others.map((e, i) =>
         e.type === "not_available" ? (
           <Callout key={i} tone="neutral" icon="info" title={NOT_AVAILABLE[e.reason] ?? "Not available"}>
@@ -133,6 +225,11 @@ function Answer({ turn, caseId, canOpenNotice, onAsk, busy, inCase, latest }: { 
         </Callout>
       ) : null}
       {turn.error ? <ErrorState error={turn.error} /> : null}
+      {turn.done && (failed || turn.error) ? (
+        <Button size="sm" variant="secondary" icon="refresh" onClick={() => onAsk(turn.message)} disabled={busy}>
+          Try again
+        </Button>
+      ) : null}
       {turn.done && latest ? <Suggestions items={suggestions} onAsk={onAsk} disabled={busy} /> : null}
     </div>
   );
@@ -141,7 +238,7 @@ function Answer({ turn, caseId, canOpenNotice, onAsk, busy, inCase, latest }: { 
 export function AssistantDock() {
   const { open, setOpen, mode, setMode, scope, chats, updateChat } = useAssistant();
   const { view } = useSession();
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -163,11 +260,17 @@ export function AssistantDock() {
 
   useEffect(() => setFocus(scope?.focusCheckId ?? ""), [scope?.focusCheckId, scope?.caseId]);
 
-  // Focus moves into the panel when it opens and goes back to the Ask button when it closes.
+  // A drawer: focus stays inside while it is open, Escape closes it, and focus goes back to what opened it.
+  useFocusTrap(panel, open, () => setOpen(false));
+  // While it is open, the page behind it does not scroll.
   useEffect(() => {
     if (!open) return;
-    composer.current?.focus();
-    return () => document.getElementById("ask-button")?.focus();
+    const main = document.getElementById("main");
+    const before = main?.style.overflow ?? "";
+    if (main) main.style.overflow = "hidden";
+    return () => {
+      if (main) main.style.overflow = before;
+    };
   }, [open]);
   useEffect(() => {
     if (open) composer.current?.focus();
@@ -185,7 +288,7 @@ export function AssistantDock() {
     const id = nextId.current++;
     const here = key;
     const update = (fn: (t: Turn) => Turn) => updateChat(here, (c) => ({ ...c, turns: c.turns.map((t) => (t.id === id ? fn(t) : t)) }));
-    updateChat(here, (c) => ({ ...c, turns: [...c.turns, { id, message: trimmed, events: [], done: false }] }));
+    updateChat(here, (c) => ({ ...c, turns: [...c.turns, { id, message: trimmed, events: [], done: false, startedAt: Date.now() }] }));
     setMessage("");
     try {
       let session = chatsRef.current[here]?.session ?? null;
@@ -205,116 +308,115 @@ export function AssistantDock() {
     }
   };
 
-  const onKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      setOpen(false);
-    }
+  const rephrase = (q: string) => {
+    setMessage(q);
+    composer.current?.focus();
   };
 
   const caseStarters = subject ? checkStarters(subject.check_id, subject.status) : [];
   const starters = inCase ? ["What blocks promotion?", ...caseStarters, STARTERS[0]] : STARTERS;
 
-  return (
-    <aside ref={panel} id="assistant-panel" className="assistant" aria-label="Knowledge Assistant" onKeyDown={onKey}>
-      <header className="as-head">
-        <span className="as-mark" aria-hidden="true">
-          <Icon name="message" size={16} />
-        </span>
-        <div className="as-head-text">
-          <h2>Knowledge Assistant</h2>
-          <p className="muted small">Laws, guidelines and this country's pack</p>
-        </div>
-        <Button variant="ghost" icon="x" aria-label="Close the Knowledge Assistant" onClick={() => setOpen(false)} />
-      </header>
-
-      {scope ? (
-        <div className="as-modes" role="group" aria-label="What to ask about">
-          <button type="button" className="as-mode" aria-pressed={mode === "knowledge"} onClick={() => setMode("knowledge")}>
-            <Icon name="book" size={13} /> Knowledge base
-          </button>
-          <button type="button" className="as-mode" aria-pressed={mode === "case"} onClick={() => setMode("case")}>
-            <Icon name="file-text" size={13} /> This case <span className="mono xsmall">{scope.caseId}</span>
-          </button>
-        </div>
-      ) : null}
-
-      <p className="as-rule">
-        <Icon name="shield" size={13} />
-        <span>It explains and never decides. It can't change a status, waive a check or send anything.</span>
-      </p>
-
-      <div className="as-scroll" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation">
-        {turns.length === 0 ? (
-          <div className="as-empty">
-            <h3>{inCase ? `Ask about ${scope?.caseId}` : "Ask the knowledge base"}</h3>
-            <p className="muted">
-              {inCase
-                ? "It reads this case's saved records and the knowledge base, and says which is which."
-                : "Answers cite the passage they come from, with its legal status. If nothing in the knowledge base answers, it says so."}
-            </p>
-            <div className="as-starters" role="group" aria-label="Suggested questions">
-              {starters.map((s) => (
-                <button key={s} type="button" className="as-starter" onClick={() => void send(s, caseStarters.includes(s) ? subject?.check_id : undefined)}>
-                  <span>{s}</span>
-                  <Icon name="send" size={13} />
-                </button>
-              ))}
+  return createPortal(
+    <div className="overlay overlay-drawer" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+      <div ref={panel} id="assistant-panel" role="dialog" aria-modal="true" aria-labelledby="as-title" className="assistant" tabIndex={-1}>
+        <header className="as-head">
+          <span className="as-mark" aria-hidden="true">
+            <Icon name="sparkle" size={16} />
+          </span>
+          <h2 id="as-title">Ask</h2>
+          <span className="as-head-gap" />
+          {scope ? (
+            <div className="seg" role="group" aria-label="What to ask about">
+              <button type="button" className="seg-item" aria-pressed={mode === "knowledge"} onClick={() => setMode("knowledge")}>
+                Knowledge base
+              </button>
+              <button type="button" className="seg-item" aria-pressed={mode === "case"} onClick={() => setMode("case")}>
+                This case <span className="mono xsmall seg-count">{scope.caseId}</span>
+              </button>
             </div>
-          </div>
-        ) : (
-          turns.map((t, i) => (
-            <div className="as-turn" key={t.id}>
-              <div className="as-ask">{t.message}</div>
-              <Answer turn={t} caseId={caseId} canOpenNotice={CASE_VIEWS.includes(view ?? "")} onAsk={(q) => void send(q)} busy={busy} inCase={inCase} latest={i === turns.length - 1} />
-            </div>
-          ))
-        )}
-        <div ref={endRef} />
-      </div>
+          ) : null}
+          <Button variant="ghost" size="sm" icon="x" aria-label="Close" onClick={() => setOpen(false)} />
+        </header>
 
-      <form
-        className="as-compose"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(message);
-        }}
-      >
-        {inCase ? (
-          <div className="as-focus">
-            <label htmlFor="as-focus-select" className="xsmall muted">
-              About
-            </label>
-            <Select
-              id="as-focus-select"
-              value={focus}
-              onChange={(e) => setFocus(e.target.value)}
-              options={[{ value: "", label: "The whole case" }, ...items.map((c) => ({ value: c.id, label: `${c.check_id} ${c.name} (${CHECK_STATUS_LABEL[c.status]})` }))]}
+        <div className="as-scroll" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation">
+          <p className="as-rule">
+            <Icon name="shield" size={13} />
+            <span>It explains and never decides. It can't change a status, waive a check or send anything.</span>
+          </p>
+          {turns.length === 0 ? (
+            <div className="as-empty">
+              <h3 className="serif">{inCase ? `Ask about ${scope?.caseId}` : "Ask the knowledge base"}</h3>
+              <p className="muted">
+                {inCase
+                  ? "It reads this case's saved records and the knowledge base, and says which is which."
+                  : "Answers cite the passage they come from, with its legal status. If nothing in the knowledge base answers, it says so."}
+              </p>
+              <span className="lbl">Try asking</span>
+              <div className="as-starters" role="group" aria-label="Suggested questions">
+                {starters.map((s) => (
+                  <button key={s} type="button" className="as-starter" onClick={() => void send(s, caseStarters.includes(s) ? subject?.check_id : undefined)}>
+                    <span>{s}</span>
+                    <Icon name="send" size={13} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            turns.map((t, i) => (
+              <div className="as-turn" key={t.id}>
+                <div className="as-ask">{t.message}</div>
+                <Answer turn={t} caseId={caseId} canOpenNotice={CASE_VIEWS.includes(view ?? "")} canSeeGaps={GAP_VIEWS.includes(view ?? "")} onAsk={(q) => void send(q)} onRephrase={rephrase} busy={busy} inCase={inCase} latest={i === turns.length - 1} />
+              </div>
+            ))
+          )}
+          <div ref={endRef} />
+        </div>
+
+        <form
+          className="as-compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(message);
+          }}
+        >
+          {inCase ? (
+            <div className="as-focus">
+              <label htmlFor="as-focus-select" className="xsmall muted">
+                About
+              </label>
+              <Select
+                id="as-focus-select"
+                value={focus}
+                onChange={(e) => setFocus(e.target.value)}
+                options={[{ value: "", label: "The whole case" }, ...items.map((c) => ({ value: c.id, label: `${c.check_id} ${c.name} (${CHECK_STATUS_LABEL[c.status]})` }))]}
+              />
+            </div>
+          ) : null}
+          <label htmlFor="as-question" className="visually-hidden">
+            Your question
+          </label>
+          <div className="as-box">
+            <TextArea
+              id="as-question"
+              ref={composer}
+              data-autofocus
+              rows={1}
+              placeholder={inCase ? `Ask about ${scope?.caseId}, or about the law` : "Ask about the law or this case"}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(message);
+                }
+              }}
             />
+            <Button type="submit" variant="primary" icon="send" aria-label="Send" loading={busy} disabled={!message.trim()} />
           </div>
-        ) : null}
-        <label htmlFor="as-question" className="visually-hidden">
-          Your question
-        </label>
-        <div className="as-box">
-          <TextArea
-            id="as-question"
-            ref={composer}
-            rows={2}
-            placeholder={inCase ? `Ask about ${scope?.caseId}, or about the law` : "Ask about a law, guideline or requirement"}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send(message);
-              }
-            }}
-          />
-          <Button type="submit" variant="primary" icon="send" aria-label="Send" loading={busy} disabled={!message.trim()} />
-        </div>
-        <p className="xsmall muted">Enter sends. Shift and Enter adds a line.</p>
-      </form>
-    </aside>
+          <p className="xsmall muted as-foot">Answers come only from the knowledge base, with sources. Enter sends; Shift and Enter adds a line.</p>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }

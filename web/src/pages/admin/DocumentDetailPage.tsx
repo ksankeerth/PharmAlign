@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, isApiError } from "../../api";
 import type { DocumentVersion } from "../../api/types";
-import { Button, ButtonLink, Callout, EmptyState, ErrorState, Field, KeyValue, PrototypeNotice, PageHeader, Panel, Pill, SkeletonLines, Table, Tabs, TextInput, useToast } from "../../components";
+import { Button, ButtonLink, Callout, EmptyState, ErrorState, Field, KeyValue, PrototypeNotice, PageHeader, Panel, Pill, SkeletonLines, Tabs, TextInput, useToast } from "../../components";
 import { useSession } from "../../app/session";
 import { useApi, useMutation } from "../../hooks/useApi";
 import { toProblem } from "../../api/errors";
@@ -12,8 +12,15 @@ import { formatBytes, formatDate, formatDateTime, shortFingerprint } from "../..
 import { humanize } from "../../lib/labels";
 import { DOC_TYPE_LABEL, LegalPill, QualityPill, ReviewPill, usePeopleNames } from "./shared";
 import { actsAs } from "../../lib/roles";
+import "./library.css";
 
 const INTERVAL: Record<string, number | null> = { fixed: 90, versioned: 90, periodic: 180, living: 30, draft: 30, point_in_time: null };
+
+/** Today in the person's own time zone, as a date input holds it. */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export default function DocumentDetailPage() {
   const { documentId = "" } = useParams();
@@ -73,10 +80,11 @@ export default function DocumentDetailPage() {
       /* shown below */
     }
   };
-  const canSubmit = tab === "url" ? url.trim().length > 6 : Boolean(file) && note.trim().length > 3;
+  const datesOk = !(published && published > todayIso()) && !(published && effective && effective < published);
+  const canSubmit = datesOk && (tab === "url" ? url.trim().length > 6 : Boolean(file) && note.trim().length > 3);
 
   return (
-    <div className="stack">
+    <div className="lib-page">
       <PageHeader
         breadcrumbs={[{ label: "Document library", to: "/admin/library" }, { label: doc.id }]}
         eyebrow={<code>{doc.id}</code>}
@@ -157,31 +165,42 @@ export default function DocumentDetailPage() {
       </div>
 
       <Panel title="Versions" actions={<span className="small muted">Never edited or deleted</span>} padded={false}>
-        <Table
-          rows={doc.versions}
-          rowKey={(v) => v.id}
-          dense
-          caption="Versions of this document"
-          empty={<EmptyState title="No versions yet" icon="file">Add the first version below.</EmptyState>}
-          columns={[
-            { key: "v", header: "Version", render: (v: DocumentVersion) => <div><div className="strong">{v.version_label ?? "Unlabelled"}</div><code className="xsmall">{v.id}</code>{v.id === doc.latest_version_id ? <> <Pill tone="accent" size="sm">Latest</Pill></> : null}</div> },
-            { key: "file", header: "File", hideBelow: 900, render: (v) => <div className="small"><div className="truncate" style={{ maxWidth: 220 }}>{v.filename}</div><div className="muted xsmall">{formatBytes(v.size_bytes)} · {v.content_type.replace("application/", "").replace("text/", "")}</div></div> },
-            { key: "added", header: "Added", hideBelow: 1100, render: (v) => <div className="small"><div>{formatDateTime(v.added_at)}</div><div className="muted xsmall">{names(v.added_by)} · {humanize(v.source)}</div></div> },
-            { key: "review", header: "Review", render: (v) => <ReviewPill status={v.review_status} /> },
-            { key: "quality", header: "Quality", render: (v) => <QualityPill status={v.quality_status} /> },
-            {
-              key: "act",
-              header: <span className="visually-hidden">Actions</span>,
-              align: "right",
-              render: (v) => (
-                <div className="row" style={{ justifyContent: "flex-end" }}>
+        {doc.versions.length === 0 ? (
+          <EmptyState title="No versions yet">Add the first version below.</EmptyState>
+        ) : (
+          <div className="tbl">
+            <div className="tbl-head lib-ver" aria-hidden="true">
+              <span>Version</span>
+              <span>File</span>
+              <span className="lib-ver-added">Added</span>
+              <span>Review</span>
+              <span>Quality</span>
+              <span />
+            </div>
+            {doc.versions.map((v: DocumentVersion) => (
+              <div key={v.id} className="tbl-row lib-ver">
+                <span className="lib-name">
+                  <span className="truncate" title={v.version_label ?? "Unlabelled"}>{v.version_label ?? "Unlabelled"}</span>
+                  <span className="truncate"><code>{v.id}</code>{v.id === doc.latest_version_id ? <> <Pill tone="accent" size="sm">Latest</Pill></> : null}</span>
+                </span>
+                <span className="lib-name">
+                  <span className="truncate" title={v.filename}>{v.filename}</span>
+                  <span className="truncate">{formatBytes(v.size_bytes)} · {v.content_type.replace("application/", "").replace("text/", "")}</span>
+                </span>
+                <span className="lib-name lib-ver-added">
+                  <span className="truncate">{formatDateTime(v.added_at)}</span>
+                  <span className="truncate">{names(v.added_by)} · {humanize(v.source)}</span>
+                </span>
+                <span><ReviewPill status={v.review_status} /></span>
+                <span><QualityPill status={v.quality_status} /></span>
+                <span className="lib-ver-act">
                   {canManage ? <ButtonLink size="sm" to={`/admin/library/versions/${v.id}/ingest`}>Ingest</ButtonLink> : null}
                   <ButtonLink size="sm" variant="ghost" to={`/admin/library/versions/${v.id}/quality`}>Quality</ButtonLink>
-                </div>
-              ),
-            },
-          ]}
-        />
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Panel>
 
       <div className="grid-2">
@@ -200,15 +219,11 @@ export default function DocumentDetailPage() {
               </Callout>
             )}
           </div>
-          <table className="table table-dense" style={{ marginTop: 10 }}>
-            <caption className="visually-hidden">Content hash of each version</caption>
-            <thead><tr><th scope="col">Version</th><th scope="col">Content hash</th></tr></thead>
-            <tbody>
-              {doc.versions.map((v) => (
-                <tr key={v.id}><td><code>{v.id}</code></td><td><code title={v.file_hash}>{shortFingerprint(v.file_hash, 14)}</code></td></tr>
-              ))}
-            </tbody>
-          </table>
+          <div style={{ marginTop: 10 }}>
+            {doc.versions.map((v) => (
+              <div key={v.id} className="lib-hash-row"><code>{v.id}</code><code className="truncate" title={v.file_hash}>{shortFingerprint(v.file_hash, 14)}</code></div>
+            ))}
+          </div>
         </Panel>
 
         {canManage ? (
@@ -237,8 +252,12 @@ export default function DocumentDetailPage() {
               <div className="adm-opts">
                 <Field label="Version label">{(id) => <TextInput id={id} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="For example: 2026 edition" />}</Field>
                 <span />
-                <Field label="Published on">{(id) => <TextInput id={id} type="date" value={published} onChange={(e) => setPublished(e.target.value)} />}</Field>
-                <Field label="In effect from">{(id) => <TextInput id={id} type="date" value={effective} onChange={(e) => setEffective(e.target.value)} />}</Field>
+                <Field label="Published on" error={published && published > todayIso() ? "A document can't be published in the future." : undefined}>
+                  {(id) => <TextInput id={id} type="date" max={todayIso()} value={published} onChange={(e) => setPublished(e.target.value)} />}
+                </Field>
+                <Field label="In effect from" error={published && effective && effective < published ? "It can't take effect before it was published." : undefined}>
+                  {(id) => <TextInput id={id} type="date" min={published || undefined} value={effective} onChange={(e) => setEffective(e.target.value)} />}
+                </Field>
               </div>
               {add.error ? (
                 <Callout tone="held" title={isApiError(add.error) && add.error.code === "duplicate_version" ? "Already stored" : toProblem(add.error).title}>
