@@ -45,7 +45,25 @@ async def get_me(req, ctx):
 async def list_demo_people(req, ctx):
     # The workspace's own demo people, and every Platform Admin, so one can switch back from a country they set up.
     stmt = select(PersonRow).where(PersonRow.is_demo, or_(PersonRow.tenant_id == ctx.tenant.id, PersonRow.view == "platform_admin")).order_by(PersonRow.seq)
-    return await paginate_select(ctx.db, stmt, req.query, map=lambda p: DemoPerson(person_id=p.id, display_name=p.display_name, view=p.view))
+    page = await paginate_select(ctx.db, stmt, req.query, map=lambda p: DemoPerson(person_id=p.id, display_name=p.display_name, view=p.view))
+    cases = await STORES["case"].list(ctx)
+    return {**page, "items": [p.model_copy(update={"description": _what_they_do(p, cases)}) for p in page["items"]]}
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _what_they_do(p: DemoPerson, cases: list) -> str:
+    """A line from the data, not a fixed label: what this person has in front of them now."""
+    mine = [c for c in cases if c.assigned_to == p.person_id]
+    if p.view == "case_officer":
+        return f"Works the case queue · {_plural(len(mine), 'case')}"
+    if p.view == "decision_maker":
+        waiting = sum(c.status == "promoted" for c in cases)
+        return f"Signs decisions · {waiting} to be signed"
+    return {"process_owner": "Owns the rule packs and judges gaps", "platform_admin": "Sets up the country and the library",
+            "auditor": "Reads the audit log and rebuilds cases"}.get(p.view, "Demo person")
 
 
 @op("POST", "/api/v1/session/view-as")

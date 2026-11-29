@@ -117,3 +117,19 @@ async def test_the_proposal_and_its_job_are_written_in_the_signing_transaction(w
     dec = await world.sign()
     assert await world.jobs("queued") == 1
     assert (await world.proposal(dec["proposal_id"]))["idempotency_key"] == f"idem-{dec['id']}"
+
+
+async def test_a_person_can_read_the_record_back_without_using_an_attempt(world):
+    await world.regulator_mode("unavailable")
+    dec = await world.sign()
+    await world.until_quiet()
+    before = await world.proposal(dec["proposal_id"])
+    assert before["state"] == "unknown"
+    await world.regulator_mode("normal")
+    url = f"/api/v1/proposals/{dec['proposal_id']}/read-back"
+    read = await world.http.post(url, headers=world.headers("p-alex"))
+    assert read.status_code == 200, read.text
+    assert read.json()["state"] == "unknown" and read.json()["attempts"] == before["attempts"]
+    settled = await world.http.post(f"/api/v1/proposals/{dec['proposal_id']}/manual-ack", json={"outcome": "applied", "gov_ref": "GOV-MA-2026-9502"}, headers=world.headers("p-alex"))
+    assert settled.status_code == 200
+    assert (await world.http.post(url, headers=world.headers("p-alex"))).status_code == 409

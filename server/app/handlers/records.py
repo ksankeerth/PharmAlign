@@ -15,6 +15,8 @@ from ..connector import ConnectorError, Outcome
 from ..context import Ctx
 from ..domain import rules
 from ..jobs import task
+from ..ops import op
+from ..problems import enforce_guards, guard
 from ..stores import STORES
 from .decisions import CASES, DECISIONS, LICENCES, PROPOSALS, SEND_JOB, record_outcome
 from .support import name_of, people_in_view
@@ -158,3 +160,24 @@ async def send_proposal(payload: dict, ctx: Ctx) -> None:
     if outcome is None:
         outcome = Outcome("unknown", reason="No record was found for the key after the last attempt.")
     await _settle(ctx, proposal_id, outcome, counts=not sent and plan.step != "tell_person")
+
+
+@op("POST", "/api/v1/proposals/{proposal_id}/read-back")
+async def read_back(req, ctx):
+    """A person asks the government system before anything is sent again. Reading never sends, so it uses no attempt."""
+    p = await PROPOSALS.require(ctx, req.path.proposal_id, "Proposal", for_update=True)
+    enforce_guards([guard("awaiting_outcome", p.state in ("sent", "unknown"), f"The proposal is {p.state}.")], "Read-back refused")
+    try:
+        outcome = (await ctx.rt.connector.read_back(p.idempotency_key)).outcome
+    except ConnectorError as e:
+        outcome = Outcome("unknown", reason=str(e)[:200])
+    if outcome is None:
+        outcome = Outcome("unknown", reason="The government system holds nothing for this key yet.")
+    dec = await DECISIONS.require(ctx, p.decision_id, "Decision")
+    if outcome.state != "unknown":
+        done = await record_outcome(ctx, p, outcome.state, outcome.gov_ref, {"type": "person", "id": ctx.person_id}, outcome.reason)
+    else:
+        done = await PROPOSALS.save(ctx, p.model_copy(update={"last_error": outcome.reason, "updated_at": ctx.now()}))
+        ctx.timeline(dec.case_id, "record_read_back", "Read the government record back: nothing found for this update yet.", {"type": "person", "id": ctx.person_id}, p.id)
+    ctx.audit("proposal_read_back", "proposal", p.id, dec.case_id, before={"state": p.state}, after={"state": done.state, "gov_ref": done.gov_ref}, reason=outcome.reason)
+    return done

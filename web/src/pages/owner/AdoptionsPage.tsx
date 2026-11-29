@@ -34,7 +34,7 @@ export default function AdoptionsPage() {
       // A document this country has not decided on yet has no adoption, such as every document in a new country.
       const decided = new Set(adoptions.map((a) => a.document_version_id));
       for (const [versionId, doc] of byVersion) {
-        if (!decided.has(versionId)) rows.push({ a: { workspace_id: ws, document_version_id: versionId, adopted: false, legal_status: "review_needed", authority_level: 5, notes: null, decided_by: "", decided_at: "" }, doc, undecided: true });
+        if (!decided.has(versionId)) rows.push({ a: { workspace_id: ws, document_version_id: versionId, adopted: false, legal_status: "review_needed", authority_level: 5, notes: null, in_force_from: null, in_force_until: null, replaced_by_version_id: null, decided_by: "", decided_at: "" }, doc, undecided: true });
       }
       return rows;
     },

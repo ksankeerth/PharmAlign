@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: PharmAlign Server API
-  version: 1.6.0
+  version: 1.7.0
   description: 'The API behind the PharmAlign web UI. The server owns all state. Agents read and reason, and a named
     person makes every decision.
 
@@ -1755,6 +1755,166 @@ paths:
       - cookieAuth: []
       x-allowed-views:
       - process_owner
+      tags:
+      - Document library
+  /api/v1/workspaces/{workspace_id}/library-rows:
+    get:
+      summary: The library as list rows, with this country's status
+      operationId: get_api_v1_workspaces_workspace_id_library_rows
+      description: 'One row per document this country can see: the latest version''s review and quality status and
+        this country''s legal status. `legal_status=undecided` lists documents with no decision. `q` matches id,
+        title or issuer.'
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: legal_status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: shelf
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - shared
+          - country
+      - name: review_status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+        description: From `next_cursor`.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Page size, up to 200.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryRowPage'
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The request breaks the contract.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - platform_admin
+      - process_owner
+      - case_officer
+      - decision_maker
+      - auditor
+      tags:
+      - Document library
+  /api/v1/workspaces/{workspace_id}/recently-cited:
+    get:
+      summary: Library documents agents cited most recently
+      operationId: get_api_v1_workspaces_workspace_id_recently_cited
+      description: 'Counted from the current check results of this country: each check''s source and the library
+        passages its evidence quotes. Latest first.'
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+        description: From `next_cursor`.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: Page size, up to 200.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentlyCitedPage'
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The request breaks the contract.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - platform_admin
+      - process_owner
+      - case_officer
+      - decision_maker
+      - auditor
       tags:
       - Document library
   /api/v1/workspaces/{workspace_id}/adoptions:
@@ -4897,6 +5057,69 @@ paths:
       - decision_maker
       tags:
       - Review and questions
+  /api/v1/threads/{thread_id}/reopen:
+    post:
+      summary: Reopen a resolved thread
+      operationId: post_api_v1_threads_thread_id_reopen
+      description: The reason is added as a comment. An open thread blocks promotion again.
+      parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreadReopen'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: *id013
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Only a resolved thread can be reopened.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The request breaks the contract.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - case_officer
+      - decision_maker
+      tags:
+      - Review and questions
   /api/v1/cases/{case_id}/questions:
     get:
       summary: Drafted and sent questions
@@ -5860,6 +6083,57 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '422':
           description: The request breaks the contract.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - case_officer
+      tags:
+      - Government proposals
+  /api/v1/proposals/{proposal_id}/read-back:
+    post:
+      summary: Ask the government system what it holds for this proposal
+      operationId: post_api_v1_proposals_proposal_id_read_back
+      description: Reads the record for the proposal's key, without sending anything. An applied or rejected record
+        settles the proposal; nothing found leaves it unknown. It never uses an attempt.
+      parameters:
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: *id017
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: This proposal is already settled.
           content:
             application/problem+json:
               schema:
@@ -6873,6 +7147,73 @@ paths:
       - auditor
       tags:
       - Gaps
+    post:
+      summary: Report a possible gap
+      operationId: post_api_v1_workspaces_workspace_id_gap_signals
+      description: 'Counts a `no_source` signal for the question: the same question adds to its count. Process owners
+        are told. It never makes a candidate by itself.'
+      parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+        description: Repeating a request with the same key returns the first result and changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GapReport'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapSignal'
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The request breaks the contract. `idempotency_key_reused` means the key was used for a different
+            request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - case_officer
+      - decision_maker
+      - process_owner
+      tags:
+      - Gaps
   /api/v1/workspaces/{workspace_id}/gap-analyses:
     post:
       summary: Run the Gap Analyst
@@ -7740,6 +8081,37 @@ paths:
       - auditor
       tags:
       - Audit
+  /api/v1/audit-events/actions:
+    get:
+      summary: The actions in the log, for a filter
+      operationId: get_api_v1_audit_events_actions
+      description: Every distinct action this workspace's log holds, in order. No counts.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditActions'
+        '401':
+          description: Not signed in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: This view may not do this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      x-allowed-views:
+      - auditor
+      tags:
+      - Audit
   /api/v1/cases/{case_id}/reconstruct:
     get:
       summary: Everything that happened, from saved records
@@ -7931,6 +8303,31 @@ components:
           - type: 'null'
           default: null
           title: Notes
+        in_force_from:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: 'When it took effect here. Empty: the version''s effective date, if any.'
+          title: In Force From
+        in_force_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: When it stopped applying here, for a superseded document.
+          title: In Force Until
+        replaced_by_version_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The document version that replaced it here.
+          title: Replaced By Version Id
         workspace_id:
           maxLength: 128
           minLength: 1
@@ -8009,6 +8406,31 @@ components:
           - type: 'null'
           default: null
           title: Notes
+        in_force_from:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: 'When it took effect here. Empty: the version''s effective date, if any.'
+          title: In Force From
+        in_force_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: When it stopped applying here, for a superseded document.
+          title: In Force Until
+        replaced_by_version_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The document version that replaced it here.
+          title: Replaced By Version Id
       required:
       - legal_status
       - authority_level
@@ -8352,6 +8774,30 @@ components:
           - type: 'null'
           default: null
           title: Page
+        in_force_from:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: From this country's adoption, else the version's effective date.
+          title: In Force From
+        in_force_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          title: In Force Until
+        replaced_by_title:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The title of the document that replaced it, for a superseded law.
+          title: Replaced By Title
       required:
       - anchor
       - quote
@@ -8407,6 +8853,20 @@ components:
           title: Language
           type: string
       title: AssistantSessionCreate
+      type: object
+    AuditActions:
+      additionalProperties: false
+      description: The actions recorded in this workspace's log, for a filter.
+      properties:
+        actions:
+          items:
+            pattern: ^[a-z][a-z0-9_-]{0,63}$
+            type: string
+          title: Actions
+          type: array
+      required:
+      - actions
+      title: AuditActions
       type: object
     AuditEvent:
       additionalProperties: false
@@ -8656,6 +9116,35 @@ components:
           format: date-time
           title: Created At
           type: string
+        stage:
+          anyOf:
+          - enum:
+            - received
+            - ai_checks
+            - officer_review
+            - ready_to_decide
+            - to_be_signed
+            - recording
+            - closed
+            type: string
+          - type: 'null'
+          default: null
+          description: Where the case is on the queue's journey. Set on the queue list only.
+          title: Stage
+        recommendation_choice:
+          anyOf:
+          - pattern: ^[a-z][a-z0-9_-]{0,63}$
+            type: string
+          - type: 'null'
+          default: null
+          description: The current recommendation's choice. Set on the queue list only.
+          title: Recommendation Choice
+        open_questions:
+          default: 0
+          description: Questions to the company that are drafted or sent and not yet closed. Set on the queue list
+            only.
+          title: Open Questions
+          type: integer
         pack_version_id:
           maxLength: 128
           minLength: 1
@@ -8856,6 +9345,35 @@ components:
           format: date-time
           title: Created At
           type: string
+        stage:
+          anyOf:
+          - enum:
+            - received
+            - ai_checks
+            - officer_review
+            - ready_to_decide
+            - to_be_signed
+            - recording
+            - closed
+            type: string
+          - type: 'null'
+          default: null
+          description: Where the case is on the queue's journey. Set on the queue list only.
+          title: Stage
+        recommendation_choice:
+          anyOf:
+          - pattern: ^[a-z][a-z0-9_-]{0,63}$
+            type: string
+          - type: 'null'
+          default: null
+          description: The current recommendation's choice. Set on the queue list only.
+          title: Recommendation Choice
+        open_questions:
+          default: 0
+          description: Questions to the company that are drafted or sent and not yet closed. Set on the queue list
+            only.
+          title: Open Questions
+          type: integer
       required:
       - id
       - case_type
@@ -9264,6 +9782,13 @@ components:
           - type: 'null'
           default: null
           title: Evidence Opened At
+        evidence_sources:
+          description: The file, page and language of each dossier anchor quoted on this check. Library anchors
+            are not listed.
+          items:
+            $ref: '#/components/schemas/EvidenceSource'
+          title: Evidence Sources
+          type: array
       required:
       - id
       - check_id
@@ -9650,11 +10175,53 @@ components:
           minLength: 1
           title: Ungoverned
           type: string
+        governed_detail:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: A short line under the governed value, such as "A-01 · in force".
+          title: Governed Detail
+        ungoverned_detail:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Ungoverned Detail
       required:
       - aspect
       - governed
       - ungoverned
       title: ComparisonRow
+      type: object
+    ComparisonVerdict:
+      additionalProperties: false
+      description: The one question the comparison answers, and each run's answer.
+      properties:
+        question:
+          maxLength: 500
+          minLength: 1
+          title: Question
+          type: string
+        governed:
+          maxLength: 500
+          minLength: 1
+          title: Governed
+          type: string
+        ungoverned:
+          maxLength: 500
+          minLength: 1
+          title: Ungoverned
+          type: string
+      required:
+      - question
+      - governed
+      - ungoverned
+      title: ComparisonVerdict
       type: object
     ConfirmRequest:
       additionalProperties: false
@@ -9813,6 +10380,79 @@ components:
       - items
       title: ConflictPage
       type: object
+    ConflictSide:
+      additionalProperties: false
+      description: One of the differing values, with where it was read.
+      properties:
+        value:
+          maxLength: 500
+          minLength: 1
+          title: Value
+          type: string
+        number:
+          anyOf:
+          - type: number
+          - type: 'null'
+          default: null
+          title: Number
+        unit:
+          anyOf:
+          - maxLength: 32
+            type: string
+          - type: 'null'
+          default: null
+          title: Unit
+        check_id:
+          description: The check whose extraction found it.
+          maxLength: 128
+          minLength: 1
+          title: Check Id
+          type: string
+        anchor:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Anchor
+        document_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Document Id
+        filename:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Filename
+        page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          default: null
+          title: Page
+        language:
+          anyOf:
+          - examples:
+            - en
+            - ar
+            pattern: ^[a-z]{2}(-[A-Z]{2})?$
+            type: string
+          - type: 'null'
+          default: null
+          title: Language
+      required:
+      - value
+      - check_id
+      title: ConflictSide
+      type: object
     ConflictView:
       additionalProperties: false
       properties:
@@ -9833,6 +10473,13 @@ components:
             minLength: 1
             type: string
           title: Check Ids
+          type: array
+        sides:
+          description: Each differing value with its number, unit and the file, page and language it was quoted
+            from. Filled when the recommendations are read.
+          items:
+            $ref: '#/components/schemas/ConflictSide'
+          title: Sides
           type: array
       required:
       - fact
@@ -10366,6 +11013,16 @@ components:
           - auditor
           title: View
           type: string
+        description:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: What this person does in the demo now, worked out from the data, such as "Works the case
+            queue · 6 cases".
+          title: Description
       required:
       - person_id
       - display_name
@@ -10524,6 +11181,15 @@ components:
           - type: 'null'
           default: null
           title: Slot Id
+        description:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: One line on what the document covers, shown under its title.
+          title: Description
         id:
           maxLength: 128
           minLength: 1
@@ -10643,6 +11309,15 @@ components:
           - type: 'null'
           default: null
           title: Slot Id
+        description:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: One line on what the document covers, shown under its title.
+          title: Description
       required:
       - title
       - issuer
@@ -10736,6 +11411,15 @@ components:
           - type: 'null'
           default: null
           title: Slot Id
+        description:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: One line on what the document covers, shown under its title.
+          title: Description
         id:
           maxLength: 128
           minLength: 1
@@ -11033,6 +11717,14 @@ components:
             type: integer
           title: Suspect Pages
           type: array
+        file_hash:
+          anyOf:
+          - pattern: ^sha256:[0-9a-f]{4,64}$
+            type: string
+          - type: 'null'
+          default: null
+          description: sha256 of the file as received. Null when the sender gave none.
+          title: File Hash
       required:
       - id
       - case_id
@@ -11170,6 +11862,54 @@ components:
       - anchor
       - quote
       title: Evidence
+      type: object
+    EvidenceSource:
+      additionalProperties: false
+      description: 'Where a dossier quote sits: the file, its page and its language. Worked out from the quote''s
+        anchor.'
+      properties:
+        anchor:
+          maxLength: 128
+          minLength: 1
+          title: Anchor
+          type: string
+        document_id:
+          maxLength: 128
+          minLength: 1
+          title: Document Id
+          type: string
+        filename:
+          maxLength: 500
+          minLength: 1
+          title: Filename
+          type: string
+        module:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Module
+        page:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          default: null
+          title: Page
+        language:
+          examples:
+          - en
+          - ar
+          pattern: ^[a-z]{2}(-[A-Z]{2})?$
+          title: Language
+          type: string
+      required:
+      - anchor
+      - document_id
+      - filename
+      - language
+      title: EvidenceSource
       type: object
     FactKey:
       additionalProperties: false
@@ -11376,6 +12116,12 @@ components:
           - type: 'null'
           default: null
           title: Warning
+        unhealthy_sources:
+          description: Each source that is not delivering, so the warning can name it.
+          items:
+            $ref: '#/components/schemas/UnhealthySource'
+          title: Unhealthy Sources
+          type: array
       required:
       - sources_healthy
       title: ForeignStatus
@@ -11553,6 +12299,35 @@ components:
       required:
       - items
       title: GapPage
+      type: object
+    GapReport:
+      additionalProperties: false
+      description: A person reports that the knowledge base had no source in force for a question.
+      properties:
+        question:
+          maxLength: 500
+          minLength: 1
+          title: Question
+          type: string
+        searches:
+          description: The searches the assistant listed with its no-source answer.
+          items:
+            maxLength: 500
+            minLength: 1
+            type: string
+          title: Searches
+          type: array
+        note:
+          anyOf:
+          - maxLength: 2000
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Note
+      required:
+      - question
+      title: GapReport
       type: object
     GapReview:
       additionalProperties: false
@@ -12141,6 +12916,163 @@ components:
       - hits
       title: KbSearchResponse
       type: object
+    LibraryRow:
+      additionalProperties: false
+      description: 'One document as a list row: its latest version and this country''s decision on it, in one read.'
+      properties:
+        document_id:
+          description: Also the document's reference code, such as A-01.
+          maxLength: 128
+          minLength: 1
+          title: Document Id
+          type: string
+        title:
+          maxLength: 500
+          minLength: 1
+          title: Title
+          type: string
+        description:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Description
+        issuer:
+          maxLength: 500
+          minLength: 1
+          title: Issuer
+          type: string
+        shelf:
+          enum:
+          - shared
+          - country
+          title: Shelf
+          type: string
+        doc_type:
+          pattern: ^[a-z][a-z0-9_-]{0,63}$
+          title: Doc Type
+          type: string
+        language:
+          examples:
+          - en
+          - ar
+          pattern: ^[a-z]{2}(-[A-Z]{2})?$
+          title: Language
+          type: string
+        version_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Version Id
+        version_label:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Version Label
+        review_status:
+          anyOf:
+          - enum:
+            - unreviewed
+            - approved
+            - approved_with_notes
+            - rejected
+            - needs_update
+            type: string
+          - type: 'null'
+          default: null
+          title: Review Status
+        quality_status:
+          anyOf:
+          - enum:
+            - pass
+            - attention
+            - fail
+            type: string
+          - type: 'null'
+          default: null
+          title: Quality Status
+        held:
+          default: false
+          title: Held
+          type: boolean
+        updated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          default: null
+          description: When the latest version was added.
+          title: Updated At
+        legal_status:
+          anyOf:
+          - enum:
+            - in_force
+            - draft
+            - superseded
+            - review_needed
+            - not_applicable
+            type: string
+          - type: 'null'
+          default: null
+          description: 'This country''s decision. Empty: not decided yet.'
+          title: Legal Status
+        authority_level:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          default: null
+          title: Authority Level
+        in_force_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          description: 'When it stopped applying here: the "replaced on" date.'
+          title: In Force Until
+        next_check_on:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          title: Next Check On
+      required:
+      - document_id
+      - title
+      - issuer
+      - shelf
+      - doc_type
+      - language
+      title: LibraryRow
+      type: object
+    LibraryRowPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LibraryRow'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          description: Pass as `cursor` for the next page. Null on the last page.
+          title: Next Cursor
+      required:
+      - items
+      title: LibraryRowPage
+      type: object
     Licence:
       additionalProperties: false
       description: A mirror of the government record. It changes only when the government system confirms a change.
@@ -12461,6 +13393,14 @@ components:
           - type: 'null'
           default: null
           title: Module Hint
+        file_hash:
+          anyOf:
+          - pattern: ^sha256:[0-9a-f]{4,64}$
+            type: string
+          - type: 'null'
+          default: null
+          description: sha256 of the file as received, from whoever stored it.
+          title: File Hash
       required:
       - filename
       - blob_ref
@@ -12625,6 +13565,24 @@ components:
         unmatched:
           title: Unmatched
           type: boolean
+        review_state:
+          anyOf:
+          - enum:
+            - review
+            - rereview_opened
+            - dismissed
+            - no_match
+            type: string
+          - type: 'null'
+          default: null
+          description: 'What people did with its matches: `review` while any is open, then `rereview_opened` if
+            any opened a re-review, else `dismissed`. Set on the notice list.'
+          title: Review State
+        open_matches:
+          default: 0
+          description: Matches still waiting for a person. Set on the notice list.
+          title: Open Matches
+          type: integer
         revisions:
           items:
             $ref: '#/components/schemas/NoticeRevision'
@@ -12763,6 +13721,24 @@ components:
         unmatched:
           title: Unmatched
           type: boolean
+        review_state:
+          anyOf:
+          - enum:
+            - review
+            - rereview_opened
+            - dismissed
+            - no_match
+            type: string
+          - type: 'null'
+          default: null
+          description: 'What people did with its matches: `review` while any is open, then `rereview_opened` if
+            any opened a re-review, else `dismissed`. Set on the notice list.'
+          title: Review State
+        open_matches:
+          default: 0
+          description: Matches still waiting for a person. Set on the notice list.
+          title: Open Matches
+          type: integer
       required:
       - id
       - regulator
@@ -13728,6 +14704,16 @@ components:
           pattern: ^sha256:[0-9a-f]{4,64}$
           title: Fingerprint
           type: string
+        questions_draft:
+          default: 0
+          description: Questions to the company drafted and not yet sent or closed. Each one is its own failed guard.
+          title: Questions Draft
+          type: integer
+        questions_sent:
+          default: 0
+          description: Questions sent and not yet closed.
+          title: Questions Sent
+          type: integer
       required:
       - can_promote
       - guards
@@ -13981,6 +14967,24 @@ components:
           default: false
           title: Clock Stopped
           type: boolean
+        topic:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: A few words on what it asks about. When none was given, the names of the linked checks.
+          title: Topic
+        rationale:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: Why it is asked. When none was given, the first linked check's finding.
+          title: Rationale
       required:
       - id
       - case_id
@@ -14024,6 +15028,22 @@ components:
             - ar
           title: Texts
           type: object
+        topic:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Topic
+        rationale:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Rationale
       required:
       - check_ids
       - texts
@@ -14074,6 +15094,22 @@ components:
             - ar
           title: Texts
           type: object
+        topic:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Topic
+        rationale:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Rationale
       required:
       - texts
       title: QuestionUpdate
@@ -14167,6 +15203,54 @@ components:
       - checks
       - started_at
       title: ReadinessRun
+      type: object
+    RecentlyCited:
+      additionalProperties: false
+      description: 'A library document agents cited in this country''s checks: how often, and when last.'
+      properties:
+        document_id:
+          maxLength: 128
+          minLength: 1
+          title: Document Id
+          type: string
+        title:
+          maxLength: 500
+          minLength: 1
+          title: Title
+          type: string
+        citations:
+          minimum: 1
+          title: Citations
+          type: integer
+        last_cited_at:
+          format: date-time
+          title: Last Cited At
+          type: string
+      required:
+      - document_id
+      - title
+      - citations
+      - last_cited_at
+      title: RecentlyCited
+      type: object
+    RecentlyCitedPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RecentlyCited'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          description: Pass as `cursor` for the next page. Null on the last page.
+          title: Next Cursor
+      required:
+      - items
+      title: RecentlyCitedPage
       type: object
     RecheckRequest:
       additionalProperties: false
@@ -14427,6 +15511,33 @@ components:
       - match
       - product_types
       title: RelianceRule
+      type: object
+    ReliedOn:
+      additionalProperties: false
+      properties:
+        regulator:
+          maxLength: 500
+          minLength: 1
+          title: Regulator
+          type: string
+        approval_ref:
+          maxLength: 500
+          minLength: 1
+          title: Approval Ref
+          type: string
+        approved_on:
+          format: date
+          title: Approved On
+          type: string
+        verified:
+          default: false
+          title: Verified
+          type: boolean
+      required:
+      - regulator
+      - approval_ref
+      - approved_on
+      title: ReliedOn
       type: object
     RepinRequest:
       additionalProperties: false
@@ -15356,6 +16467,22 @@ components:
           - demonstration_only
           title: Legal Effect
           type: string
+        promoted_by:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The person who reviewed the recommendation and sent the case to be signed.
+          title: Promoted By
+        promoted_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          default: null
+          title: Promoted At
       required:
       - case_id
       - fingerprint
@@ -15481,6 +16608,11 @@ components:
             $ref: '#/components/schemas/ComparisonRow'
           title: Rows
           type: array
+        verdict:
+          anyOf:
+          - $ref: '#/components/schemas/ComparisonVerdict'
+          - type: 'null'
+          default: null
       required:
       - scenario_id
       - governed_simulation_id
@@ -15913,6 +17045,31 @@ components:
           - type: 'null'
           default: null
           title: Note
+        completed_by:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Completed By
+        completed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          default: null
+          title: Completed At
+        evidence_files:
+          default: 0
+          description: Dossier files the check quotes. Set on the list.
+          title: Evidence Files
+          type: integer
+        case_files:
+          default: 0
+          description: Dossier files in the case, so a scan can say "11 of 11 files". Set on the list.
+          title: Case Files
+          type: integer
       required:
       - id
       - case_id
@@ -16108,6 +17265,15 @@ components:
           - type: 'null'
           default: null
           title: Resolved At
+        resolution_note:
+          anyOf:
+          - maxLength: 2000
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The note given when the thread was resolved. It is also the last comment.
+          title: Resolution Note
       required:
       - id
       - case_id
@@ -16151,6 +17317,18 @@ components:
       required:
       - items
       title: ThreadPage
+      type: object
+    ThreadReopen:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 2000
+          minLength: 1
+          title: Reason
+          type: string
+      required:
+      - reason
+      title: ThreadReopen
       type: object
     ThreadResolve:
       additionalProperties: false
@@ -16358,6 +17536,89 @@ components:
       - message
       title: TurnRequest
       type: object
+    UnhealthySource:
+      additionalProperties: false
+      properties:
+        id:
+          maxLength: 128
+          minLength: 1
+          title: Id
+          type: string
+        regulator:
+          maxLength: 500
+          minLength: 1
+          title: Regulator
+          type: string
+        name:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Name
+        health:
+          pattern: ^[a-z][a-z0-9_-]{0,63}$
+          title: Health
+          type: string
+        message:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Message
+      required:
+      - id
+      - regulator
+      - health
+      title: UnhealthySource
+      type: object
+    UnlinkedLicence:
+      additionalProperties: false
+      description: 'A licence with no reliance link: no foreign notice can ever match it, so silence about it means
+        nothing.'
+      properties:
+        id:
+          maxLength: 128
+          minLength: 1
+          title: Id
+          type: string
+        medicine:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Medicine
+        gov_ref:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Gov Ref
+        gov_status:
+          anyOf:
+          - pattern: ^[a-z][a-z0-9_-]{0,63}$
+            type: string
+          - type: 'null'
+          default: null
+          title: Gov Status
+        valid_to:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          default: null
+          title: Valid To
+      required:
+      - id
+      title: UnlinkedLicence
+      type: object
     Usage:
       additionalProperties: false
       properties:
@@ -16555,6 +17816,23 @@ components:
           description: False once the evidence has changed.
           title: Valid
           type: boolean
+        check_result_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The check result it waives. Set in lists that hold waivers of several checks.
+          title: Check Result Id
+        check_id:
+          anyOf:
+          - maxLength: 128
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          title: Check Id
       required:
       - id
       - by
@@ -16574,6 +17852,7 @@ components:
           title: Licences With Reliance Link
           type: integer
         licences_without_link:
+          description: 'The licences the watch cannot match: they have no reliance link.'
           items:
             maxLength: 128
             minLength: 1
@@ -16584,11 +17863,24 @@ components:
           title: Sources Total
           type: integer
         unhealthy_sources:
+          description: Ids of the sources not delivering.
           items:
             maxLength: 128
             minLength: 1
             type: string
           title: Unhealthy Sources
+          type: array
+        unlinked_licences:
+          description: The same licences as `licences_without_link`, with what a list shows.
+          items:
+            $ref: '#/components/schemas/UnlinkedLicence'
+          title: Unlinked Licences
+          type: array
+        sources_not_delivering:
+          description: The same sources as `unhealthy_sources`, named.
+          items:
+            $ref: '#/components/schemas/UnhealthySource'
+          title: Sources Not Delivering
           type: array
       required:
       - licences_total
@@ -16741,6 +18033,30 @@ components:
           default: null
           description: The re-review case opened from this match.
           title: Rereview Case Id
+        target_label:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The medicine of a case or licence, or the site's name. Set when matches are read.
+          title: Target Label
+        site:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: The manufacturing site the notice names, when the match is by site.
+          title: Site
+        relied_on:
+          anyOf:
+          - $ref: '#/components/schemas/ReliedOn'
+          - type: 'null'
+          default: null
+          description: The foreign approval the case or licence relies on, when it has one.
       required:
       - id
       - notice_id
@@ -16777,6 +18093,24 @@ components:
           minLength: 1
           title: Regulator
           type: string
+        name:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: 'How people tell sources apart. Empty: the regulator and the topic, such as "Agency A · recalls".'
+          title: Name
+        topic:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: What this source carries, such as notices or recalls.
+          title: Topic
         url:
           anyOf:
           - maxLength: 2000
@@ -16863,6 +18197,24 @@ components:
           minLength: 1
           title: Regulator
           type: string
+        name:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: 'How people tell sources apart. Empty: the regulator and the topic, such as "Agency A · recalls".'
+          title: Name
+        topic:
+          anyOf:
+          - maxLength: 500
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: What this source carries, such as notices or recalls.
+          title: Topic
         url:
           anyOf:
           - maxLength: 2000

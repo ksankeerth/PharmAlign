@@ -32,8 +32,8 @@ async function expectArrowAt(tour: Locator, target: Locator) {
 }
 
 test("first visits, returning visits and replay from Settings", async ({ page }) => {
-  const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer" };
-  const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin" };
+  const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer", description: null };
+  const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin", description: null };
   const workspace = { id: "ws-ae", name: "United Arab Emirates", mode: "simulation" };
   let person = officer;
   const session = () => ({ ...person, is_demo: true, workspace });

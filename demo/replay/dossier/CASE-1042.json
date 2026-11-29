@@ -9,7 +9,8 @@
       "module": "4.2",
       "pages": 40,
       "language": "en",
-      "suspect_pages": []
+      "suspect_pages": [],
+      "file_hash": "sha256:429af04448a57feb2bb01ef5eb2994dad89b9d1794428084d2c9a21501b40975"
     },
     {
       "id": "d-1042-50",
@@ -20,7 +21,8 @@
       "module": "5.3",
       "pages": 40,
       "language": "en",
-      "suspect_pages": []
+      "suspect_pages": [],
+      "file_hash": "sha256:cdbfe955a639dc627d11dbe84c35755d2903b414b1329f53ac8b6bad539fd9fc"
     }
   ],
   "chunks": [
