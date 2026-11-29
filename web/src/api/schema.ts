@@ -484,6 +484,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/library-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The library as list rows, with this country's status
+         * @description One row per document this country can see: the latest version's review and quality status and this country's legal status. `legal_status=undecided` lists documents with no decision. `q` matches id, title or issuer.
+         */
+        get: operations["get_api_v1_workspaces_workspace_id_library_rows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/recently-cited": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library documents agents cited most recently
+         * @description Counted from the current check results of this country: each check's source and the library passages its evidence quotes. Latest first.
+         */
+        get: operations["get_api_v1_workspaces_workspace_id_recently_cited"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/adoptions": {
         parameters: {
             query?: never;
@@ -1334,6 +1374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/threads/{thread_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a resolved thread
+         * @description The reason is added as a comment. An open thread blocks promotion again.
+         */
+        post: operations["post_api_v1_threads_thread_id_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/questions": {
         parameters: {
             query?: never;
@@ -1593,6 +1653,26 @@ export interface paths {
         put?: never;
         /** Record an outcome by hand, for a portal with no API */
         post: operations["post_api_v1_proposals_proposal_id_manual_ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{proposal_id}/read-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the government system what it holds for this proposal
+         * @description Reads the record for the proposal's key, without sending anything. An applied or rejected record settles the proposal; nothing found leaves it unknown. It never uses an attempt.
+         */
+        post: operations["post_api_v1_proposals_proposal_id_read_back"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1889,7 +1969,11 @@ export interface paths {
         /** Signals counted by code */
         get: operations["get_api_v1_workspaces_workspace_id_gap_signals"];
         put?: never;
-        post?: never;
+        /**
+         * Report a possible gap
+         * @description Counts a `no_source` signal for the question: the same question adds to its count. Process owners are told. It never makes a candidate by itself.
+         */
+        post: operations["post_api_v1_workspaces_workspace_id_gap_signals"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2158,6 +2242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-events/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The actions in the log, for a filter
+         * @description Every distinct action this workspace's log holds, in order. No counts.
+         */
+        get: operations["get_api_v1_audit_events_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/reconstruct": {
         parameters: {
             query?: never;
@@ -2272,6 +2376,24 @@ export interface components {
              * @default null
              */
             notes?: string | null;
+            /**
+             * In Force From
+             * @description When it took effect here. Empty: the version's effective date, if any.
+             * @default null
+             */
+            in_force_from?: string | null;
+            /**
+             * In Force Until
+             * @description When it stopped applying here, for a superseded document.
+             * @default null
+             */
+            in_force_until?: string | null;
+            /**
+             * Replaced By Version Id
+             * @description The document version that replaced it here.
+             * @default null
+             */
+            replaced_by_version_id?: string | null;
             /** Workspace Id */
             workspace_id: string;
             /** Document Version Id */
@@ -2320,6 +2442,24 @@ export interface components {
              * @default null
              */
             notes?: string | null;
+            /**
+             * In Force From
+             * @description When it took effect here. Empty: the version's effective date, if any.
+             * @default null
+             */
+            in_force_from?: string | null;
+            /**
+             * In Force Until
+             * @description When it stopped applying here, for a superseded document.
+             * @default null
+             */
+            in_force_until?: string | null;
+            /**
+             * Replaced By Version Id
+             * @description The document version that replaced it here.
+             * @default null
+             */
+            replaced_by_version_id?: string | null;
         };
         /** AgentHealthView */
         AgentHealthView: {
@@ -2526,6 +2666,23 @@ export interface components {
              * @default null
              */
             page?: number | null;
+            /**
+             * In Force From
+             * @description From this country's adoption, else the version's effective date.
+             * @default null
+             */
+            in_force_from?: string | null;
+            /**
+             * In Force Until
+             * @default null
+             */
+            in_force_until?: string | null;
+            /**
+             * Replaced By Title
+             * @description The title of the document that replaced it, for a superseded law.
+             * @default null
+             */
+            replaced_by_title?: string | null;
         };
         /** AssistantSession */
         AssistantSession: {
@@ -2559,6 +2716,14 @@ export interface components {
              * @example ar
              */
             language?: string;
+        };
+        /**
+         * AuditActions
+         * @description The actions recorded in this workspace's log, for a filter.
+         */
+        AuditActions: {
+            /** Actions */
+            actions: string[];
         };
         /** AuditEvent */
         AuditEvent: {
@@ -2709,6 +2874,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Stage
+             * @description Where the case is on the queue's journey. Set on the queue list only.
+             * @default null
+             */
+            stage?: ("received" | "ai_checks" | "officer_review" | "ready_to_decide" | "to_be_signed" | "recording" | "closed") | null;
+            /**
+             * Recommendation Choice
+             * @description The current recommendation's choice. Set on the queue list only.
+             * @default null
+             */
+            recommendation_choice?: string | null;
+            /**
+             * Open Questions
+             * @description Questions to the company that are drafted or sent and not yet closed. Set on the queue list only.
+             * @default 0
+             */
+            open_questions?: number;
             /** Pack Version Id */
             pack_version_id: string;
             /** Kb Snapshot Id */
@@ -2817,6 +3000,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Stage
+             * @description Where the case is on the queue's journey. Set on the queue list only.
+             * @default null
+             */
+            stage?: ("received" | "ai_checks" | "officer_review" | "ready_to_decide" | "to_be_signed" | "recording" | "closed") | null;
+            /**
+             * Recommendation Choice
+             * @description The current recommendation's choice. Set on the queue list only.
+             * @default null
+             */
+            recommendation_choice?: string | null;
+            /**
+             * Open Questions
+             * @description Questions to the company that are drafted or sent and not yet closed. Set on the queue list only.
+             * @default 0
+             */
+            open_questions?: number;
         };
         /** CaseSummaryPage */
         CaseSummaryPage: {
@@ -3057,6 +3258,11 @@ export interface components {
              * @default null
              */
             evidence_opened_at?: string | null;
+            /**
+             * Evidence Sources
+             * @description The file, page and language of each dossier anchor quoted on this check. Library anchors are not listed.
+             */
+            evidence_sources?: components["schemas"]["EvidenceSource"][];
         };
         /** CheckResult */
         CheckResult: {
@@ -3256,6 +3462,29 @@ export interface components {
             governed: string;
             /** Ungoverned */
             ungoverned: string;
+            /**
+             * Governed Detail
+             * @description A short line under the governed value, such as "A-01 · in force".
+             * @default null
+             */
+            governed_detail?: string | null;
+            /**
+             * Ungoverned Detail
+             * @default null
+             */
+            ungoverned_detail?: string | null;
+        };
+        /**
+         * ComparisonVerdict
+         * @description The one question the comparison answers, and each run's answer.
+         */
+        ComparisonVerdict: {
+            /** Question */
+            question: string;
+            /** Governed */
+            governed: string;
+            /** Ungoverned */
+            ungoverned: string;
         };
         /** ConfirmRequest */
         ConfirmRequest: {
@@ -3340,6 +3569,54 @@ export interface components {
              */
             next_cursor?: string | null;
         };
+        /**
+         * ConflictSide
+         * @description One of the differing values, with where it was read.
+         */
+        ConflictSide: {
+            /** Value */
+            value: string;
+            /**
+             * Number
+             * @default null
+             */
+            number?: number | null;
+            /**
+             * Unit
+             * @default null
+             */
+            unit?: string | null;
+            /**
+             * Check Id
+             * @description The check whose extraction found it.
+             */
+            check_id: string;
+            /**
+             * Anchor
+             * @default null
+             */
+            anchor?: string | null;
+            /**
+             * Document Id
+             * @default null
+             */
+            document_id?: string | null;
+            /**
+             * Filename
+             * @default null
+             */
+            filename?: string | null;
+            /**
+             * Page
+             * @default null
+             */
+            page?: number | null;
+            /**
+             * Language
+             * @default null
+             */
+            language?: string | null;
+        };
         /** ConflictView */
         ConflictView: {
             /** Fact */
@@ -3348,6 +3625,11 @@ export interface components {
             values: string[];
             /** Check Ids */
             check_ids: string[];
+            /**
+             * Sides
+             * @description Each differing value with its number, unit and the file, page and language it was quoted from. Filled when the recommendations are read.
+             */
+            sides?: components["schemas"]["ConflictSide"][];
         };
         /** ConformanceResult */
         ConformanceResult: {
@@ -3612,6 +3894,12 @@ export interface components {
              * @enum {string}
              */
             view: "platform_admin" | "process_owner" | "case_officer" | "decision_maker" | "auditor";
+            /**
+             * Description
+             * @description What this person does in the demo now, worked out from the data, such as "Works the case queue · 6 cases".
+             * @default null
+             */
+            description?: string | null;
         };
         /** DemoPersonPage */
         DemoPersonPage: {
@@ -3707,6 +3995,12 @@ export interface components {
              * @default null
              */
             slot_id?: string | null;
+            /**
+             * Description
+             * @description One line on what the document covers, shown under its title.
+             * @default null
+             */
+            description?: string | null;
             /** Id */
             id: string;
             /**
@@ -3777,6 +4071,12 @@ export interface components {
              * @default null
              */
             slot_id?: string | null;
+            /**
+             * Description
+             * @description One line on what the document covers, shown under its title.
+             * @default null
+             */
+            description?: string | null;
         };
         /** DocumentDetail */
         DocumentDetail: {
@@ -3830,6 +4130,12 @@ export interface components {
              * @default null
              */
             slot_id?: string | null;
+            /**
+             * Description
+             * @description One line on what the document covers, shown under its title.
+             * @default null
+             */
+            description?: string | null;
             /** Id */
             id: string;
             /**
@@ -3991,6 +4297,12 @@ export interface components {
             language: string;
             /** Suspect Pages */
             suspect_pages?: number[];
+            /**
+             * File Hash
+             * @description sha256 of the file as received. Null when the sender gave none.
+             * @default null
+             */
+            file_hash?: string | null;
         };
         /** DossierDocumentPage */
         DossierDocumentPage: {
@@ -4073,6 +4385,34 @@ export interface components {
             anchor: string;
             /** Quote */
             quote: string;
+        };
+        /**
+         * EvidenceSource
+         * @description Where a dossier quote sits: the file, its page and its language. Worked out from the quote's anchor.
+         */
+        EvidenceSource: {
+            /** Anchor */
+            anchor: string;
+            /** Document Id */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Module
+             * @default null
+             */
+            module?: string | null;
+            /**
+             * Page
+             * @default null
+             */
+            page?: number | null;
+            /**
+             * Language
+             * @example en
+             * @example ar
+             */
+            language: string;
         };
         /**
          * FactKey
@@ -4198,6 +4538,11 @@ export interface components {
              * @default null
              */
             warning?: string | null;
+            /**
+             * Unhealthy Sources
+             * @description Each source that is not delivering, so the warning can name it.
+             */
+            unhealthy_sources?: components["schemas"]["UnhealthySource"][];
         };
         /** Gap */
         Gap: {
@@ -4298,6 +4643,24 @@ export interface components {
              * @default null
              */
             next_cursor?: string | null;
+        };
+        /**
+         * GapReport
+         * @description A person reports that the knowledge base had no source in force for a question.
+         */
+        GapReport: {
+            /** Question */
+            question: string;
+            /**
+             * Searches
+             * @description The searches the assistant listed with its no-source answer.
+             */
+            searches?: string[];
+            /**
+             * Note
+             * @default null
+             */
+            note?: string | null;
         };
         /** GapReview */
         GapReview: {
@@ -4644,6 +5007,103 @@ export interface components {
             hits: components["schemas"]["KbHit"][];
         };
         /**
+         * LibraryRow
+         * @description One document as a list row: its latest version and this country's decision on it, in one read.
+         */
+        LibraryRow: {
+            /**
+             * Document Id
+             * @description Also the document's reference code, such as A-01.
+             */
+            document_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+            /** Issuer */
+            issuer: string;
+            /**
+             * Shelf
+             * @enum {string}
+             */
+            shelf: "shared" | "country";
+            /** Doc Type */
+            doc_type: string;
+            /**
+             * Language
+             * @example en
+             * @example ar
+             */
+            language: string;
+            /**
+             * Version Id
+             * @default null
+             */
+            version_id?: string | null;
+            /**
+             * Version Label
+             * @default null
+             */
+            version_label?: string | null;
+            /**
+             * Review Status
+             * @default null
+             */
+            review_status?: ("unreviewed" | "approved" | "approved_with_notes" | "rejected" | "needs_update") | null;
+            /**
+             * Quality Status
+             * @default null
+             */
+            quality_status?: ("pass" | "attention" | "fail") | null;
+            /**
+             * Held
+             * @default false
+             */
+            held?: boolean;
+            /**
+             * Updated At
+             * @description When the latest version was added.
+             * @default null
+             */
+            updated_at?: string | null;
+            /**
+             * Legal Status
+             * @description This country's decision. Empty: not decided yet.
+             * @default null
+             */
+            legal_status?: ("in_force" | "draft" | "superseded" | "review_needed" | "not_applicable") | null;
+            /**
+             * Authority Level
+             * @default null
+             */
+            authority_level?: number | null;
+            /**
+             * In Force Until
+             * @description When it stopped applying here: the "replaced on" date.
+             * @default null
+             */
+            in_force_until?: string | null;
+            /**
+             * Next Check On
+             * @default null
+             */
+            next_check_on?: string | null;
+        };
+        /** LibraryRowPage */
+        LibraryRowPage: {
+            /** Items */
+            items: components["schemas"]["LibraryRow"][];
+            /**
+             * Next Cursor
+             * @description Pass as `cursor` for the next page. Null on the last page.
+             * @default null
+             */
+            next_cursor?: string | null;
+        };
+        /**
          * Licence
          * @description A mirror of the government record. It changes only when the government system confirms a change.
          */
@@ -4807,6 +5267,12 @@ export interface components {
              * @default null
              */
             module_hint?: string | null;
+            /**
+             * File Hash
+             * @description sha256 of the file as received, from whoever stored it.
+             * @default null
+             */
+            file_hash?: string | null;
         };
         /**
          * NoSource
@@ -4908,6 +5374,18 @@ export interface components {
             match_count: number;
             /** Unmatched */
             unmatched: boolean;
+            /**
+             * Review State
+             * @description What people did with its matches: `review` while any is open, then `rereview_opened` if any opened a re-review, else `dismissed`. Set on the notice list.
+             * @default null
+             */
+            review_state?: ("review" | "rereview_opened" | "dismissed" | "no_match") | null;
+            /**
+             * Open Matches
+             * @description Matches still waiting for a person. Set on the notice list.
+             * @default 0
+             */
+            open_matches?: number;
             /** Revisions */
             revisions: components["schemas"]["NoticeRevision"][];
             /** Matches */
@@ -4991,6 +5469,18 @@ export interface components {
             match_count: number;
             /** Unmatched */
             unmatched: boolean;
+            /**
+             * Review State
+             * @description What people did with its matches: `review` while any is open, then `rereview_opened` if any opened a re-review, else `dismissed`. Set on the notice list.
+             * @default null
+             */
+            review_state?: ("review" | "rereview_opened" | "dismissed" | "no_match") | null;
+            /**
+             * Open Matches
+             * @description Matches still waiting for a person. Set on the notice list.
+             * @default 0
+             */
+            open_matches?: number;
         };
         /** NoticeSummaryPage */
         NoticeSummaryPage: {
@@ -5497,6 +5987,18 @@ export interface components {
             guards: components["schemas"]["GuardResult"][];
             /** Fingerprint */
             fingerprint: string;
+            /**
+             * Questions Draft
+             * @description Questions to the company drafted and not yet sent or closed. Each one is its own failed guard.
+             * @default 0
+             */
+            questions_draft?: number;
+            /**
+             * Questions Sent
+             * @description Questions sent and not yet closed.
+             * @default 0
+             */
+            questions_sent?: number;
         };
         /** Proposal */
         Proposal: {
@@ -5647,6 +6149,18 @@ export interface components {
              * @default false
              */
             clock_stopped?: boolean;
+            /**
+             * Topic
+             * @description A few words on what it asks about. When none was given, the names of the linked checks.
+             * @default null
+             */
+            topic?: string | null;
+            /**
+             * Rationale
+             * @description Why it is asked. When none was given, the first linked check's finding.
+             * @default null
+             */
+            rationale?: string | null;
         };
         /** QuestionClose */
         QuestionClose: {
@@ -5661,6 +6175,16 @@ export interface components {
             texts: {
                 [key: string]: string;
             };
+            /**
+             * Topic
+             * @default null
+             */
+            topic?: string | null;
+            /**
+             * Rationale
+             * @default null
+             */
+            rationale?: string | null;
         };
         /** QuestionPage */
         QuestionPage: {
@@ -5690,6 +6214,16 @@ export interface components {
             texts: {
                 [key: string]: string;
             };
+            /**
+             * Topic
+             * @default null
+             */
+            topic?: string | null;
+            /**
+             * Rationale
+             * @default null
+             */
+            rationale?: string | null;
         };
         /** ReadinessCheck */
         ReadinessCheck: {
@@ -5738,6 +6272,34 @@ export interface components {
              * @default null
              */
             finished_at?: string | null;
+        };
+        /**
+         * RecentlyCited
+         * @description A library document agents cited in this country's checks: how often, and when last.
+         */
+        RecentlyCited: {
+            /** Document Id */
+            document_id: string;
+            /** Title */
+            title: string;
+            /** Citations */
+            citations: number;
+            /**
+             * Last Cited At
+             * Format: date-time
+             */
+            last_cited_at: string;
+        };
+        /** RecentlyCitedPage */
+        RecentlyCitedPage: {
+            /** Items */
+            items: components["schemas"]["RecentlyCited"][];
+            /**
+             * Next Cursor
+             * @description Pass as `cursor` for the next page. Null on the last page.
+             * @default null
+             */
+            next_cursor?: string | null;
         };
         /** RecheckRequest */
         RecheckRequest: {
@@ -5881,6 +6443,23 @@ export interface components {
              * @default false
              */
             local_practice?: boolean;
+        };
+        /** ReliedOn */
+        ReliedOn: {
+            /** Regulator */
+            regulator: string;
+            /** Approval Ref */
+            approval_ref: string;
+            /**
+             * Approved On
+             * Format: date
+             */
+            approved_on: string;
+            /**
+             * Verified
+             * @default false
+             */
+            verified?: boolean;
         };
         /** RepinRequest */
         RepinRequest: {
@@ -6358,6 +6937,17 @@ export interface components {
              * @enum {string}
              */
             legal_effect: "legal_act" | "record_only" | "demonstration_only";
+            /**
+             * Promoted By
+             * @description The person who reviewed the recommendation and sent the case to be signed.
+             * @default null
+             */
+            promoted_by?: string | null;
+            /**
+             * Promoted At
+             * @default null
+             */
+            promoted_at?: string | null;
         };
         /** Simulation */
         Simulation: {
@@ -6425,6 +7015,8 @@ export interface components {
             ungoverned_simulation_id: string;
             /** Rows */
             rows: components["schemas"]["ComparisonRow"][];
+            /** @default null */
+            verdict?: components["schemas"]["ComparisonVerdict"] | null;
         };
         /** SimulationCreate */
         SimulationCreate: {
@@ -6645,6 +7237,28 @@ export interface components {
              * @default null
              */
             note?: string | null;
+            /**
+             * Completed By
+             * @default null
+             */
+            completed_by?: string | null;
+            /**
+             * Completed At
+             * @default null
+             */
+            completed_at?: string | null;
+            /**
+             * Evidence Files
+             * @description Dossier files the check quotes. Set on the list.
+             * @default 0
+             */
+            evidence_files?: number;
+            /**
+             * Case Files
+             * @description Dossier files in the case, so a scan can say "11 of 11 files". Set on the list.
+             * @default 0
+             */
+            case_files?: number;
         };
         /** SpotCheckComplete */
         SpotCheckComplete: {
@@ -6755,6 +7369,12 @@ export interface components {
              * @default null
              */
             resolved_at?: string | null;
+            /**
+             * Resolution Note
+             * @description The note given when the thread was resolved. It is also the last comment.
+             * @default null
+             */
+            resolution_note?: string | null;
         };
         /** ThreadCreate */
         ThreadCreate: {
@@ -6772,6 +7392,11 @@ export interface components {
              * @default null
              */
             next_cursor?: string | null;
+        };
+        /** ThreadReopen */
+        ThreadReopen: {
+            /** Reason */
+            reason: string;
         };
         /** ThreadResolve */
         ThreadResolve: {
@@ -6887,6 +7512,53 @@ export interface components {
             message: string;
             /** @default null */
             focus?: components["schemas"]["TurnFocus"] | null;
+        };
+        /** UnhealthySource */
+        UnhealthySource: {
+            /** Id */
+            id: string;
+            /** Regulator */
+            regulator: string;
+            /**
+             * Name
+             * @default null
+             */
+            name?: string | null;
+            /** Health */
+            health: string;
+            /**
+             * Message
+             * @default null
+             */
+            message?: string | null;
+        };
+        /**
+         * UnlinkedLicence
+         * @description A licence with no reliance link: no foreign notice can ever match it, so silence about it means nothing.
+         */
+        UnlinkedLicence: {
+            /** Id */
+            id: string;
+            /**
+             * Medicine
+             * @default null
+             */
+            medicine?: string | null;
+            /**
+             * Gov Ref
+             * @default null
+             */
+            gov_ref?: string | null;
+            /**
+             * Gov Status
+             * @default null
+             */
+            gov_status?: string | null;
+            /**
+             * Valid To
+             * @default null
+             */
+            valid_to?: string | null;
         };
         /** Usage */
         Usage: {
@@ -7009,6 +7681,17 @@ export interface components {
              * @description False once the evidence has changed.
              */
             valid: boolean;
+            /**
+             * Check Result Id
+             * @description The check result it waives. Set in lists that hold waivers of several checks.
+             * @default null
+             */
+            check_result_id?: string | null;
+            /**
+             * Check Id
+             * @default null
+             */
+            check_id?: string | null;
         };
         /** WatchCoverage */
         WatchCoverage: {
@@ -7016,12 +7699,28 @@ export interface components {
             licences_total: number;
             /** Licences With Reliance Link */
             licences_with_reliance_link: number;
-            /** Licences Without Link */
+            /**
+             * Licences Without Link
+             * @description The licences the watch cannot match: they have no reliance link.
+             */
             licences_without_link: string[];
             /** Sources Total */
             sources_total: number;
-            /** Unhealthy Sources */
+            /**
+             * Unhealthy Sources
+             * @description Ids of the sources not delivering.
+             */
             unhealthy_sources: string[];
+            /**
+             * Unlinked Licences
+             * @description The same licences as `licences_without_link`, with what a list shows.
+             */
+            unlinked_licences?: components["schemas"]["UnlinkedLicence"][];
+            /**
+             * Sources Not Delivering
+             * @description The same sources as `unhealthy_sources`, named.
+             */
+            sources_not_delivering?: components["schemas"]["UnhealthySource"][];
         };
         /** WatchIncident */
         WatchIncident: {
@@ -7104,6 +7803,23 @@ export interface components {
              * @default null
              */
             rereview_case_id?: string | null;
+            /**
+             * Target Label
+             * @description The medicine of a case or licence, or the site's name. Set when matches are read.
+             * @default null
+             */
+            target_label?: string | null;
+            /**
+             * Site
+             * @description The manufacturing site the notice names, when the match is by site.
+             * @default null
+             */
+            site?: string | null;
+            /**
+             * @description The foreign approval the case or licence relies on, when it has one.
+             * @default null
+             */
+            relied_on?: components["schemas"]["ReliedOn"] | null;
         };
         /** WatchMatchPage */
         WatchMatchPage: {
@@ -7120,6 +7836,18 @@ export interface components {
         WatchSource: {
             /** Regulator */
             regulator: string;
+            /**
+             * Name
+             * @description How people tell sources apart. Empty: the regulator and the topic, such as "Agency A · recalls".
+             * @default null
+             */
+            name?: string | null;
+            /**
+             * Topic
+             * @description What this source carries, such as notices or recalls.
+             * @default null
+             */
+            topic?: string | null;
             /**
              * Url
              * @default null
@@ -7170,6 +7898,18 @@ export interface components {
         WatchSourceCreate: {
             /** Regulator */
             regulator: string;
+            /**
+             * Name
+             * @description How people tell sources apart. Empty: the regulator and the topic, such as "Agency A · recalls".
+             * @default null
+             */
+            name?: string | null;
+            /**
+             * Topic
+             * @description What this source carries, such as notices or recalls.
+             * @default null
+             */
+            topic?: string | null;
             /**
              * Url
              * @default null
@@ -9158,6 +9898,136 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["GuardProblem"];
+                };
+            };
+            /** @description The request breaks the contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_api_v1_workspaces_workspace_id_library_rows: {
+        parameters: {
+            query?: {
+                legal_status?: string;
+                shelf?: "shared" | "country";
+                review_status?: string;
+                q?: string;
+                /** @description From `next_cursor`. */
+                cursor?: string;
+                /** @description Page size, up to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryRowPage"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request breaks the contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_api_v1_workspaces_workspace_id_recently_cited: {
+        parameters: {
+            query?: {
+                /** @description From `next_cursor`. */
+                cursor?: string;
+                /** @description Page size, up to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentlyCitedPage"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description The request breaks the contract. */
@@ -12361,6 +13231,77 @@ export interface operations {
             };
         };
     };
+    post_api_v1_threads_thread_id_reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadReopen"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Thread"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Only a resolved thread can be reopened. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request breaks the contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_api_v1_cases_case_id_questions: {
         parameters: {
             query?: {
@@ -13363,6 +14304,64 @@ export interface operations {
             };
             /** @description The request breaks the contract. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_api_v1_proposals_proposal_id_read_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This proposal is already settled. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14413,6 +15412,71 @@ export interface operations {
             };
         };
     };
+    post_api_v1_workspaces_workspace_id_gap_signals: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a request with the same key returns the first result and changes nothing. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapReport"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSignal"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request breaks the contract. `idempotency_key_reused` means the key was used for a different request. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_api_v1_workspaces_workspace_id_gap_analyses: {
         parameters: {
             query?: never;
@@ -15263,6 +16327,44 @@ export interface operations {
             };
             /** @description The request breaks the contract. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_api_v1_audit_events_actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditActions"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This view may not do this. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

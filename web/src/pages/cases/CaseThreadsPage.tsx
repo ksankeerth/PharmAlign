@@ -1,79 +1,95 @@
 // Review threads, like a pull request: comments on a check, page, clause or the case.
 // Reply, resolve, or ask the agent to re-check with the comment as context.
 // Open threads block promotion, and the page says so.
+// TODO(api): the closing note given on resolve is not returned by the API (Thread has no
+// resolution_note), so resolved threads show who and when only — see docs/implementation/BACKEND_GAPS.md.
+// There is no endpoint to reopen a resolved thread, so no Reopen action is offered.
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import type { CheckResult, Comment, Thread, ThreadTarget } from "../../api/types";
 import { useSession } from "../../app/session";
-import { Button, Callout, EmptyState, ErrorState, Field, Icon, Panel, Pill, Select, SkeletonLines, TextArea, TextInput, useToast } from "../../components";
+import { Button, EmptyState, ErrorState, Field, Icon, Pill, Select, SkeletonLines, TextArea, TextInput, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
 import { formatDateTime, formatRelative } from "../../lib/format";
 import { ActionDialog, describeSource, evidenceHref, parseAnchor, useCaseDocs, useNames } from "./shared";
 import { actsAs } from "../../lib/roles";
+import "./threads.css";
+
+function initials(name: string): string {
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
 
 function CommentRow({ comment, names }: { comment: Comment; names: (id: string) => string }) {
   const agent = comment.author_type === "agent";
+  const name = names(comment.author_id);
   return (
-    <li className="cw-comment">
-      <span className={`cw-avatar ${agent ? "cw-avatar-agent" : ""}`} aria-hidden="true">
-        <Icon name={agent ? "cpu" : "user"} size={13} />
+    <li className="th-comment">
+      <span className={`ic th-avatar${agent ? " th-avatar-agent" : ""}`} aria-hidden="true">
+        {agent ? <Icon name="cpu" size={14} /> : initials(name)}
       </span>
-      <div>
-        <div className="cw-comment-meta">
-          <strong>{names(comment.author_id)}</strong>
+      <div className="th-comment-main">
+        <p className="th-comment-meta">
+          <strong>{name}</strong>
           {agent ? (
             <Pill tone="accent" size="sm">
-              Agent
+              AI
             </Pill>
           ) : null}
-          <time dateTime={comment.at} title={formatDateTime(comment.at)}>
-            {formatRelative(comment.at)}
+          <time className="sub" dateTime={comment.at} title={formatDateTime(comment.at)}>
+            · {formatRelative(comment.at)}
           </time>
-        </div>
-        <p>{comment.text}</p>
+        </p>
+        <p className="th-comment-text">{comment.text}</p>
       </div>
     </li>
   );
 }
 
-function TargetLabel({ target, caseId, checks }: { target: ThreadTarget; caseId: string; checks: CheckResult[] }) {
-  const docs = useCaseDocs(caseId);
-  if (target.type === "check") {
-    const c = checks.find((x) => x.id === target.ref);
-    return (
-      <span className="row">
-        <Icon name="list-checks" size={13} />
-        <Link to={`/cases/${caseId}/checks/${target.ref}`}>{c ? `${c.check_id} ${c.name}` : target.ref}</Link>
-      </span>
-    );
+/** What the thread is about: a title and a small grey code, linked where there is a page for it. */
+function useTarget(thread: Thread, checks: CheckResult[]) {
+  const docs = useCaseDocs(thread.case_id);
+  const { type, ref } = thread.target;
+  const caseId = thread.case_id;
+  if (type === "check") {
+    const c = checks.find((x) => x.id === ref);
+    return { title: c ? c.name : "A check", code: c?.check_id ?? ref, to: `/cases/${caseId}/checks/${encodeURIComponent(ref)}` };
   }
-  if (target.type === "page") {
-    const a = parseAnchor(target.ref);
-    return (
-      <span className="row">
-        <Icon name="file-text" size={13} />
-        {a.kind === "dossier" && a.page ? <Link to={evidenceHref(caseId, a.doc, a.page)}>{describeSource(target.ref, docs.data?.items)}</Link> : <span>{target.ref}</span>}
-      </span>
-    );
+  if (type === "page") {
+    const a = parseAnchor(ref);
+    const dossier = a.kind === "dossier" && a.page != null;
+    return { title: dossier ? describeSource(ref, docs.data?.items) : "A dossier page", code: dossier ? undefined : ref, to: dossier ? evidenceHref(caseId, a.doc, a.page ?? 1) : undefined };
   }
-  if (target.type === "clause") {
-    return (
-      <span className="row">
-        <Icon name="book" size={13} />
-        <span>Clause {target.ref}</span>
-      </span>
-    );
-  }
+  if (type === "clause") return { title: `Clause ${ref}`, code: undefined, to: undefined };
+  return { title: "The case", code: undefined, to: undefined };
+}
+
+function ThreadTitle({ thread, checks }: { thread: Thread; checks: CheckResult[] }) {
+  const t = useTarget(thread, checks);
   return (
-    <span className="row">
-      <Icon name="inbox" size={13} />
-      <span>The case</span>
+    <span className="th-title">
+      {t.to ? (
+        <Link to={t.to} className="th-name truncate" title={t.title}>
+          {t.title}
+        </Link>
+      ) : (
+        <span className="th-name truncate" title={t.title}>
+          {t.title}
+        </span>
+      )}
+      {t.code ? (
+        <code className="th-code truncate" title={t.code}>
+          {t.code}
+        </code>
+      ) : null}
     </span>
   );
 }
 
-function ThreadCard({ thread, checks, canAct, names }: { thread: Thread; checks: CheckResult[]; canAct: boolean; names: (id: string) => string }) {
+const countText = (n: number) => `${n} comment${n === 1 ? "" : "s"}`;
+
+function OpenThread({ thread, checks, canAct, names }: { thread: Thread; checks: CheckResult[]; canAct: boolean; names: (id: string) => string }) {
   const toast = useToast();
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState<"reply" | "recheck" | null>(null);
@@ -81,7 +97,6 @@ function ThreadCard({ thread, checks, canAct, names }: { thread: Thread; checks:
   const [resolving, setResolving] = useState(false);
   const check = thread.target.type === "check" ? checks.find((c) => c.id === thread.target.ref) : undefined;
   const canRecheck = check && (check.method === "agent" || check.method === "typed" || check.status === "error") && check.status !== "running";
-  const open = thread.status === "open";
 
   const send = async () => {
     setBusy("reply");
@@ -114,54 +129,44 @@ function ThreadCard({ thread, checks, canAct, names }: { thread: Thread; checks:
   };
 
   return (
-    <article className={`cw-thread ${open ? "cw-thread-open" : ""}`} aria-label={`Thread on ${thread.target.type}`}>
-      <div className="cw-thread-head">
-        {open ? (
-          <Pill tone="look" icon="message" size="sm">
+    <article className="card th-card" aria-label={`Open thread: ${thread.target.type}`}>
+      <div className="th-head">
+        <span className="th-head-main">
+          <Pill tone="look" size="sm">
             Open
           </Pill>
-        ) : (
-          <Pill tone="neutral" icon="check" size="sm">
-            Resolved
-          </Pill>
-        )}
-        <TargetLabel target={thread.target} caseId={thread.case_id} checks={checks} />
-        <span className="muted xsmall">
-          {thread.comments.length} comment{thread.comments.length === 1 ? "" : "s"}
+          <ThreadTitle thread={thread} checks={checks} />
         </span>
-        {open && thread.blocks_promotion ? (
-          <span className="xsmall row">
-            <Icon name="lock" size={12} />
-            Blocks promotion
-          </span>
-        ) : null}
-        {!open && thread.resolved_by ? (
-          <span className="xsmall muted">
-            Resolved by {names(thread.resolved_by)} {thread.resolved_at ? formatRelative(thread.resolved_at) : ""}
-          </span>
-        ) : null}
+        <span className="sub nowrap">
+          {countText(thread.comments.length)}
+          {thread.blocks_promotion ? " · Blocks promotion" : ""}
+        </span>
       </div>
-      <ol className="cw-comments">
+      <ol className="th-comments">
         {thread.comments.map((c) => (
           <CommentRow key={c.id} comment={c} names={names} />
         ))}
       </ol>
-      {open && canAct ? (
-        <div className="cw-thread-reply">
-          <Field label="Reply">{(id) => <TextArea id={id} rows={2} value={reply} onChange={(e) => setReply(e.target.value)} />}</Field>
+      {canAct ? (
+        <div className="th-reply">
+          <Field label="Reply">{(id) => <TextArea id={id} rows={2} placeholder="Write a reply" value={reply} onChange={(e) => setReply(e.target.value)} />}</Field>
           {error ? <ErrorState error={error} /> : null}
-          <div className="row">
-            <Button size="sm" variant="primary" icon="send" disabled={!reply.trim()} loading={busy === "reply"} onClick={send}>
-              Reply
-            </Button>
+          <div className="th-actions">
             {canRecheck ? (
-              <Button size="sm" icon="refresh" loading={busy === "recheck"} onClick={recheck} title="The agent runs again with this thread as context.">
-                Ask the agent to re-check
+              <Button size="sm" variant="ghost" icon="refresh" loading={busy === "recheck"} onClick={recheck} title="The agent runs again with this thread as context.">
+                Ask the AI to re-check
               </Button>
-            ) : null}
-            <Button size="sm" icon="check" onClick={() => setResolving(true)}>
-              Resolve
-            </Button>
+            ) : (
+              <span />
+            )}
+            <span className="th-actions-end">
+              <Button size="sm" variant="ghost" icon="check" onClick={() => setResolving(true)}>
+                Resolve
+              </Button>
+              <Button size="sm" variant="primary" icon="send" disabled={!reply.trim()} loading={busy === "reply"} onClick={send}>
+                Reply
+              </Button>
+            </span>
           </div>
         </div>
       ) : null}
@@ -180,6 +185,30 @@ function ThreadCard({ thread, checks, canAct, names }: { thread: Thread; checks:
   );
 }
 
+function ResolvedThread({ thread, checks, names }: { thread: Thread; checks: CheckResult[]; names: (id: string) => string }) {
+  // TODO(api): show the closing note here once Thread returns it — see docs/implementation/BACKEND_GAPS.md.
+  const who = thread.resolved_by ? `Resolved by ${names(thread.resolved_by)}${thread.resolved_at ? ` ${formatRelative(thread.resolved_at)}` : ""}` : "Resolved";
+  return (
+    <details className="card th-resolved">
+      <summary className="th-resolved-row">
+        <Pill tone="pass" size="sm">
+          Resolved
+        </Pill>
+        <ThreadTitle thread={thread} checks={checks} />
+        <span className="sub truncate" title={who}>
+          {who}
+        </span>
+        <Icon name="chevron-right" size={16} className="th-chevron" />
+      </summary>
+      <ol className="th-comments th-comments-resolved">
+        {thread.comments.map((c) => (
+          <CommentRow key={c.id} comment={c} names={names} />
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function NewThread({ caseId, checks, onDone }: { caseId: string; checks: CheckResult[]; onDone: () => void }) {
   const toast = useToast();
   const [type, setType] = useState<ThreadTarget["type"]>("case");
@@ -191,7 +220,10 @@ function NewThread({ caseId, checks, onDone }: { caseId: string; checks: CheckRe
   const target = type === "case" ? caseId : type === "check" ? checkRef : ref.trim();
   const ready = text.trim() && target && !busy;
   return (
-    <Panel title="New thread">
+    <section className="card th-new" aria-labelledby="th-new-title">
+      <h2 id="th-new-title" className="th-new-title">
+        New thread
+      </h2>
       <form
         className="stack-sm"
         onSubmit={async (e) => {
@@ -210,7 +242,7 @@ function NewThread({ caseId, checks, onDone }: { caseId: string; checks: CheckRe
           }
         }}
       >
-        <div className="grid-2">
+        <div className="th-new-grid">
           <Field label="On">
             {(id) => (
               <Select
@@ -251,7 +283,7 @@ function NewThread({ caseId, checks, onDone }: { caseId: string; checks: CheckRe
           </Button>
         </div>
       </form>
-    </Panel>
+    </section>
   );
 }
 
@@ -272,22 +304,25 @@ export default function CaseThreadsPage() {
   const checkItems = checks.data?.items ?? [];
 
   return (
-    <div className="stack">
-      {open.length ? (
-        <Callout tone="look" icon="lock" title={`${open.length} open thread${open.length === 1 ? "" : "s"} block${open.length === 1 ? "s" : ""} promotion`}>
-          Every thread must be resolved by a person before this case can be promoted.
-        </Callout>
-      ) : (
-        <Callout tone="pass" title="No open threads">
-          Review comments are not blocking promotion.
-        </Callout>
-      )}
-      <div className="row-between">
-        <span className="small muted num">
-          {open.length} open, {resolved.length} resolved
+    <div className="th-page">
+      <div className={`callout ${open.length ? "callout-look" : "callout-pass"} th-banner`}>
+        <Icon name={open.length ? "lock" : "check"} />
+        <span className="th-banner-text">
+          {open.length ? (
+            <>
+              <b>
+                {open.length} open thread{open.length === 1 ? "" : "s"} block{open.length === 1 ? "s" : ""} promotion.
+              </b>{" "}
+              A person resolves each thread before the case moves on.
+            </>
+          ) : (
+            <>
+              <b>No open threads.</b> Review comments are not blocking promotion.
+            </>
+          )}
         </span>
         {canAct && !adding ? (
-          <Button icon="plus" onClick={() => setAdding(true)}>
+          <Button size="sm" variant="ghost" icon="plus" onClick={() => setAdding(true)}>
             New thread
           </Button>
         ) : null}
@@ -299,20 +334,11 @@ export default function CaseThreadsPage() {
         </EmptyState>
       ) : null}
       {open.map((t) => (
-        <ThreadCard key={t.id} thread={t} checks={checkItems} canAct={canAct} names={names} />
+        <OpenThread key={t.id} thread={t} checks={checkItems} canAct={canAct} names={names} />
       ))}
-      {resolved.length ? (
-        <details className="cw-disclosure" open={open.length === 0}>
-          <summary>
-            {resolved.length} resolved thread{resolved.length === 1 ? "" : "s"}
-          </summary>
-          <div className="stack-sm">
-            {resolved.map((t) => (
-              <ThreadCard key={t.id} thread={t} checks={checkItems} canAct={canAct} names={names} />
-            ))}
-          </div>
-        </details>
-      ) : null}
+      {resolved.map((t) => (
+        <ResolvedThread key={t.id} thread={t} checks={checkItems} names={names} />
+      ))}
     </div>
   );
 }

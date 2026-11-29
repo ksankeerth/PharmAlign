@@ -6,10 +6,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../../api";
 import type { PackVersionSummary } from "../../api/types";
 import { useSession } from "../../app/session";
-import { Button, ButtonLink, Callout, ConfirmModal, EmptyState, ErrorState, Field, KeyValue, Modal, PageHeader, Panel, Select, Table, useToast } from "../../components";
+import { Button, ButtonLink, Callout, ConfirmModal, EmptyState, ErrorState, Field, Icon, KeyValue, Modal, PageHeader, Select, Skeleton, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, shortFingerprint } from "../../lib/format";
 import { HashText, PackStatePill, usePersonName } from "./ownerShared";
+import "./packs.css";
 
 const TEMPLATES = [{ value: "standard_registration", label: "Standard medicine registration (starter)" }];
 
@@ -43,79 +44,123 @@ export default function PacksPage() {
     setNewOpen(true);
   };
 
+  const byId = new Map(versions.map((v) => [v.id, v]));
+  const COLS = "72px 116px 170px 170px minmax(0, 1fr) 176px";
+  const sorted = [...versions].sort((a, b) => b.version - a.version);
+
   return (
-    <>
+    <div className="pk-page">
       <PageHeader
         title="Packs and versions"
-        subtitle={<>The country pack for {workspace?.name ?? "this country"}: case types, routes, steps, checks and settings. Each change is a new version.</>}
+        subtitle={<>The {workspace?.name ?? "country"} pack: case types, routes, steps, checks and settings. Every change is a new version, and a second person approves it.</>}
         actions={
           <Button variant="primary" icon="plus" onClick={openNew} disabled={!versions.length}>
             New draft
           </Button>
         }
       />
-      <div className="ow-stack">
-        <Callout tone="neutral" title="Running cases keep their version">
-          A case stays on the pack version it started with. Activating a new version only affects cases opened afterwards.
-        </Callout>
 
-        <div className="ow-tiles">
-          <div className="ow-tile">
-            <div className="small">Active for new cases</div>
-            <div className="ow-count">{active ? `v${active.version}` : "None"}</div>
-          </div>
-          <div className="ow-tile">
-            <div className="small">Drafts</div>
-            <div className="ow-count">{versions.filter((v) => v.state === "draft").length}</div>
-          </div>
-          <div className="ow-tile">
-            <div className="small">Waiting for approval</div>
-            <div className="ow-count">{versions.filter((v) => v.state === "simulated").length}</div>
-          </div>
-          <div className="ow-tile">
-            <div className="small">Approved, not yet active</div>
-            <div className="ow-count">{versions.filter((v) => v.state === "approved").length}</div>
-          </div>
+      <div className="card stats pk-stats">
+        <div className="stat pk-active">
+          <span className="stat-value">{loading && !data ? "…" : active ? `v${active.version}` : "None"}</span>
+          <span className="stat-label">Active for new cases</span>
         </div>
+        <div className="stat pk-draft">
+          <span className="stat-value">{versions.filter((v) => v.state === "draft").length}</span>
+          <span className="stat-label">Draft</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value">{versions.filter((v) => v.state === "simulated").length}</span>
+          <span className="stat-label">Waiting for approval</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value">{versions.filter((v) => v.state === "approved").length}</span>
+          <span className="stat-label">Approved, not yet active</span>
+        </div>
+      </div>
 
-        <Panel title={`Versions${data ? ` (${versions.length})` : ""}`} padded={Boolean(error)}>
-          {error ? (
+      <div className="pk-note">
+        <Icon name="layers" size={18} />
+        <span style={{ flex: 1, minWidth: 0 }}>A case keeps the pack version it started with. Activating a new version only affects cases opened afterwards.</span>
+      </div>
+
+      <section className="card pk-table" aria-label="Pack versions">
+        {error ? (
+          <div className="pk-empty">
             <ErrorState error={error} onRetry={reload} />
-          ) : (
-            <Table
-              rows={data?.items}
-              loading={loading}
-              rowKey={(r) => r.id}
-              caption="Pack versions"
-              initialSort={{ key: "v", dir: "desc" }}
-              empty={<EmptyState title="No versions yet" icon="layers">Create the first draft from a template.</EmptyState>}
-              columns={[
-                { key: "v", header: "Version", sort: (r) => r.version, render: (r) => <Link to={`/owner/packs/${r.id}`}><strong>v{r.version}</strong></Link> },
-                { key: "state", header: "State", sort: (r) => r.state, render: (r) => <PackStatePill state={r.state} size="sm" /> },
-                { key: "by", header: "Author", sort: (r) => name(r.created_by), render: (r) => name(r.created_by) },
-                { key: "appr", header: "Approved by", sort: (r) => r.approved_by ?? "", render: (r) => (r.approved_by ? <span>{name(r.approved_by)}<span className="muted small"> {formatDateTime(r.approved_at)}</span></span> : <span className="muted">Not yet</span>) },
-                { key: "created", header: "Created", sort: (r) => r.created_at, render: (r) => formatDateTime(r.created_at), hideBelow: 900 },
-                { key: "base", header: "Based on", render: (r) => (r.based_on_version_id ? <Link to={`/owner/packs/${r.id}/diff`}>{versions.find((v) => v.id === r.based_on_version_id) ? `v${versions.find((v) => v.id === r.based_on_version_id)!.version}` : r.based_on_version_id}</Link> : <span className="muted">Template</span>), hideBelow: 1100 },
-                { key: "hash", header: "Content hash", render: (r) => <HashText hash={r.content_hash} chars={10} />, hideBelow: 1100 },
-                {
-                  key: "act",
-                  header: <span className="visually-hidden">Actions</span>,
-                  align: "right",
-                  render: (r) => (
-                    <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                      <ButtonLink size="sm" variant="ghost" to={`/owner/packs/${r.id}`}>{r.state === "draft" || r.state === "simulated" ? "Edit" : "View"}</ButtonLink>
-                      <Button size="sm" variant="ghost" onClick={() => setFrom(r)} aria-label={`New draft from version ${r.version}`}>
+          </div>
+        ) : (
+          <div className="tbl" style={{ ["--tbl-cols" as string]: COLS }}>
+            <div className="tbl-head" aria-hidden="true">
+              <span>Version</span>
+              <span>State</span>
+              <span>Author</span>
+              <span>Approved by</span>
+              <span>Content hash</span>
+              <span />
+            </div>
+            {!data || loading ? (
+              Array.from({ length: 3 }, (_, i) => (
+                <div key={i} className="tbl-row" style={{ height: 71 }}>
+                  <Skeleton height={14} />
+                </div>
+              ))
+            ) : sorted.length === 0 ? (
+              <div className="pk-empty">
+                <EmptyState title="No versions yet">Create the first draft from a template.</EmptyState>
+              </div>
+            ) : (
+              sorted.map((r) => {
+                const base = r.based_on_version_id ? byId.get(r.based_on_version_id) : undefined;
+                const authored = name(r.created_by);
+                const approver = r.approved_by ? name(r.approved_by) : "";
+                return (
+                  <div key={r.id} className="tbl-row hov">
+                    <span className="pk-ver">
+                      <Link to={`/owner/packs/${r.id}`} className="serif" aria-label={`Open version ${r.version}`}>
+                        v{r.version}
+                      </Link>
+                      {base ? (
+                        <Link to={`/owner/packs/${r.id}/diff`} className="sub nowrap" title={`Compare with v${base.version}`}>
+                          from v{base.version}
+                        </Link>
+                      ) : null}
+                    </span>
+                    <span>
+                      <PackStatePill state={r.state} size="sm" />
+                    </span>
+                    <span className="pk-who">
+                      <span className="truncate name" title={authored}>{authored}</span>
+                      <span className="truncate sub">{formatDateTime(r.created_at)}</span>
+                    </span>
+                    <span className="pk-who">
+                      {r.approved_by ? (
+                        <>
+                          <span className="truncate name" title={approver}>{approver}</span>
+                          <span className="truncate sub">{formatDateTime(r.approved_at)}</span>
+                        </>
+                      ) : (
+                        <span className="sub">Not yet</span>
+                      )}
+                    </span>
+                    <span title={r.content_hash}>
+                      <span className="pk-hash">{shortFingerprint(r.content_hash, 10)}</span>
+                    </span>
+                    <span className="pk-acts">
+                      <ButtonLink size="sm" variant="ghost" to={`/owner/packs/${r.id}`}>
+                        {r.state === "draft" || r.state === "simulated" ? "Edit" : "View"}
+                      </ButtonLink>
+                      <Button size="sm" variant="ghost" onClick={() => setFrom(r)} aria-label={`${active && r.version < active.version ? "Roll back to" : "New draft from"} version ${r.version}`}>
                         {active && r.version < active.version ? "Roll back" : "New draft"}
                       </Button>
-                    </div>
-                  ),
-                },
-              ]}
-              dense
-            />
-          )}
-        </Panel>
-      </div>
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </section>
 
       <ConfirmModal
         open={Boolean(from)}
@@ -170,10 +215,10 @@ export default function PacksPage() {
       >
         <div className="stack">
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="field-label" style={{ marginBottom: 6 }}>Start from</legend>
-            <div className="ow-autonomy">
-              <label className="ow-radio"><input type="radio" name="src" checked={source === "version"} onChange={() => setSource("version")} /><span>An existing version<small>Copy its content, including an older one to roll back.</small></span></label>
-              <label className="ow-radio"><input type="radio" name="src" checked={source === "template"} onChange={() => setSource("template")} /><span>A template<small>A starting point with the required steps in place.</small></span></label>
+            <legend className="pk-legend">Start from</legend>
+            <div className="pk-radios">
+              <label className="pk-radio"><input type="radio" name="src" checked={source === "version"} onChange={() => setSource("version")} /><span>An existing version<small>Copy its content, including an older one to roll back.</small></span></label>
+              <label className="pk-radio"><input type="radio" name="src" checked={source === "template"} onChange={() => setSource("template")} /><span>A template<small>A starting point with the required steps in place.</small></span></label>
             </div>
           </fieldset>
           {source === "version" ? (
@@ -188,6 +233,6 @@ export default function PacksPage() {
           {createErr ? <Callout tone="held" title="Not created">{createErr}</Callout> : null}
         </div>
       </Modal>
-    </>
+    </div>
   );
 }

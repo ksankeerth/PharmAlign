@@ -146,7 +146,7 @@ test("02 and 03 Jordan adds the people and grants their roles", async () => {
 
 test("04 and 05 Jordan links the required slots and marks one missing", async () => {
   await go(page, "/owner/slots");
-  await expect(main(page).getByText("Slots (14)")).toBeVisible();
+  await expect(main(page).getByRole("table", { name: "Required document slots" })).toBeVisible();
   for (const [slot, doc] of LINKS) {
     await row(page, slot).getByRole("button", { name: "Link a document" }).click();
     const link = dialog(page);

@@ -1,0 +1,248 @@
+/* Decisions list and decision detail. Classes prefixed dc-. Tokens only. */
+.dc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.dc-attn {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .dc-attn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dc-attn-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 20px 22px;
+  color: var(--ink);
+  transition: border-color var(--d-fast, 200ms) var(--ease, ease), background var(--d-fast, 200ms) var(--ease, ease);
+}
+.dc-attn-card,
+.dc-attn-card:hover,
+.dc-attn-card * {
+  text-decoration: none;
+}
+.dc-attn-card:hover {
+  color: var(--ink);
+  background: var(--row-hover);
+}
+.dc-attn-held {
+  border-color: var(--held-line);
+}
+.dc-attn-held .ic {
+  background: var(--held-soft);
+  color: var(--held-ink);
+}
+.dc-attn-look {
+  border-color: var(--look-line);
+}
+.dc-attn-look .ic {
+  background: var(--look-soft);
+  color: var(--look-ink);
+}
+.dc-attn-card .ic {
+  width: 36px;
+  height: 36px;
+}
+.dc-attn-title {
+  display: block;
+  font-weight: 600;
+}
+.dc-attn-card .sub {
+  display: block;
+}
+.dc-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.dc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dc-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dc-table .tbl-row {
+  min-height: 71px;
+}
+.dc-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dc-main .name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.dc-ref-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.dc-empty {
+  padding: 24px;
+}
+
+/* detail */
+.dc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .dc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dc-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.dc-aside {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 1100px) {
+  .dc-aside {
+    position: static;
+  }
+}
+.dc-card-head {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.dc-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dc-card-body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.dc-card-body p {
+  margin: 0;
+}
+.dc-reason {
+  font-size: 28px;
+  line-height: 1.15;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dc-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-size: 13.5px;
+  color: var(--ink-3);
+  min-width: 0;
+}
+.dc-steps li::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.dc-steps .done {
+  color: var(--pass-ink);
+  background: var(--pass-soft);
+  border-color: var(--pass-line);
+}
+.dc-steps .done::before {
+  background: var(--pass-ink);
+}
+.dc-steps .now {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.dc-steps .now::before {
+  background: var(--accent);
+}
+.dc-steps .unknown {
+  color: var(--look-ink);
+  background: var(--look-soft);
+  border-color: var(--look-line);
+  font-weight: 600;
+}
+.dc-steps .unknown::before {
+  background: var(--look-ink);
+}
+.dc-steps .bad {
+  color: var(--held-ink);
+  background: var(--held-soft);
+  border-color: var(--held-line);
+  font-weight: 600;
+}
+.dc-steps .bad::before {
+  background: var(--held-ink);
+}
+.dc-sub-card {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  padding: 18px 20px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dc-sub-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.dc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.dc-signer-av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dc-nowrap {
+  white-space: nowrap;
+}

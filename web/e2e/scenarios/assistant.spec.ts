@@ -9,7 +9,7 @@ test.beforeAll(async ({ request }) => {
   await resetDemo(request);
 });
 
-const panel = (page: Page) => page.getByRole("complementary", { name: "Knowledge Assistant" });
+const panel = (page: Page) => page.getByRole("dialog", { name: "Ask" });
 const askButton = (page: Page) => page.getByRole("button", { name: "Ask", exact: true });
 
 async function ask(page: Page, question: string): Promise<void> {

@@ -93,3 +93,11 @@ async def test_an_unsigned_case_is_read_as_it_stands(http):
     assert reconstruction.decision is None and fingerprint is None and reconstruction.checks
     assert (await http.get("/api/v1/cases/CASE-1051/reconstruct", headers=AUDITOR)).status_code == 200
     assert (await http.get("/api/v1/cases/CASE-9999/reconstruct", headers=AUDITOR)).status_code == 404
+
+
+async def test_the_action_filter_lists_each_action_in_the_log_once(http):
+    r = await http.get("/api/v1/audit-events/actions", headers=AUDITOR)
+    assert r.status_code == 200, r.text
+    actions = r.json()["actions"]
+    assert actions == sorted(set(actions)) and "thread_resolved" in actions
+    assert (await http.get("/api/v1/audit-events/actions", headers=headers("p-alex"))).status_code == 403

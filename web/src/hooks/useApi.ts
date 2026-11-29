@@ -19,6 +19,8 @@ export interface ApiState<T> {
   error: unknown;
   loading: boolean;
   reload: () => void;
+  /** Asks again in the background: no loading state, and the screen changes only if the answer did. For polling. */
+  refresh: () => void;
 }
 
 export function useApi<T>(load: () => Promise<T>, deps: DependencyList, options: { enabled?: boolean; live?: boolean } = {}): ApiState<T> {
@@ -30,29 +32,46 @@ export function useApi<T>(load: () => Promise<T>, deps: DependencyList, options:
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  const run = useCallback(() => {
+  // The last answer, serialised, so a background refresh that brings nothing new changes nothing on screen.
+  const lastJson = useRef<string | null>(null);
+
+  // `quiet` is a background refresh (the poll, or another view's change): it shows no loading state, keeps the data
+  // on screen if the request fails, and sets new data only when the answer differs.
+  const fetchNow = useCallback((quiet: boolean) => {
     if (!enabled) return;
     const mine = ++seq.current;
-    setLoading(true);
+    const background = quiet && lastJson.current !== null;
+    if (!background) setLoading(true);
     loadRef
       .current()
       .then((d) => {
         if (mine !== seq.current) return;
+        let json: string | null = null;
+        try {
+          json = JSON.stringify(d) ?? null;
+        } catch {
+          json = null;
+        }
+        if (background && json !== null && json === lastJson.current) return;
+        lastJson.current = json ?? "";
         setData(d);
         setError(null);
       })
       .catch((e: unknown) => {
-        if (mine !== seq.current) return;
+        if (mine !== seq.current || background) return;
         setError(e);
       })
       .finally(() => {
-        if (mine === seq.current) setLoading(false);
+        if (mine === seq.current && !background) setLoading(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, ...deps]);
 
+  const run = useCallback(() => fetchNow(false), [fetchNow]);
+
   useEffect(() => {
     setData(undefined);
+    lastJson.current = null;
     run();
   }, [run]);
 
@@ -61,15 +80,16 @@ export function useApi<T>(load: () => Promise<T>, deps: DependencyList, options:
     let t: ReturnType<typeof setTimeout> | null = null;
     const off = onApiChange(() => {
       if (t) clearTimeout(t);
-      t = setTimeout(run, 120);
+      t = setTimeout(() => fetchNow(true), 120);
     });
     return () => {
       off();
       if (t) clearTimeout(t);
     };
-  }, [run, live, enabled]);
+  }, [fetchNow, live, enabled]);
 
-  return { data, error, loading, reload: run };
+  const refresh = useCallback(() => fetchNow(true), [fetchNow]);
+  return { data, error, loading, reload: run, refresh };
 }
 
 export interface MutationState<A extends unknown[], R> {

@@ -84,7 +84,7 @@ async def test_demo_people_are_paged_in_order(make_app):
         first = (await client.get("/api/v1/demo-people?limit=3")).json()
         rest = (await client.get(f"/api/v1/demo-people?cursor={first['next_cursor']}")).json()
     assert [p["person_id"] for p in first["items"]] == ["p-jordan", "p-sam", "p-priya"]
-    assert first["items"][0] == {"person_id": "p-jordan", "display_name": "Jordan Lee", "view": "platform_admin"}
+    assert first["items"][0] == {"person_id": "p-jordan", "display_name": "Jordan Lee", "view": "platform_admin", "description": "Sets up the country and the library"}
     assert len(rest["items"]) == 5
     assert rest["next_cursor"] is None
 

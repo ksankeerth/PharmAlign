@@ -84,7 +84,7 @@ export default function SetupPage() {
   const running = readiness.data?.status === "running";
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => readiness.reload(), 1200);
+    const t = setInterval(() => readiness.refresh(), 1200);
     return () => clearInterval(t);
   }, [running, readiness]);
 

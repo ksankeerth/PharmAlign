@@ -1,0 +1,59 @@
+/* People and roles. Classes prefixed pp-. Tokens only. */
+.pp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.pp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pp-card {
+  overflow: hidden;
+}
+.pp-pad {
+  padding: 24px;
+}
+.pp-skel {
+  height: 59px;
+}
+.pp-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.pp-av {
+  width: 30px;
+  height: 30px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pp-name {
+  font-weight: 600;
+  display: block;
+  min-width: 0;
+}
+.pp-line {
+  display: block;
+  min-width: 0;
+}
+.pp-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pp-until {
+  font-size: 12px;
+}
+.pp-reason {
+  min-width: 0;
+}

@@ -2,14 +2,24 @@
 // reliance link can never match a foreign notice, and a source that stopped delivering
 // looks the same as a quiet week. Silence is not safety.
 import { useMemo } from "react";
-import { api, type Licence, type WatchSource } from "../../api";
+import { api, type WatchSource } from "../../api";
 import { useSession } from "../../app/session";
-import { Callout, type Column, EmptyState, ErrorState, KeyValue, PageHeader, Panel, Pill, SkeletonLines, Table } from "../../components";
+import { EmptyState, ErrorState, PageHeader, Pill, SkeletonBlock } from "../../components";
 import { useApi } from "../../hooks/useApi";
-import { formatDate, formatDateTime, formatRelative } from "../../lib/format";
+import { formatDate } from "../../lib/format";
 import { humanize } from "../../lib/labels";
-import "./watch.css";
+import "./coverage.css";
 import { actsAs } from "../../lib/roles";
+
+const LIC_COLS = "90px minmax(0, 1fr) 110px 110px";
+const KIND: Record<string, string> = { web_page: "Web page", feed: "Feed", manual: "Entered by hand", staged: "Staged by hand" };
+
+function licenceTone(status: string | undefined) {
+  const s = (status ?? "").toLowerCase();
+  if (/suspend|revok|withdr|cancel|expire/.test(s)) return "held" as const;
+  if (/licen|activ|author|valid/.test(s)) return "pass" as const;
+  return "neutral" as const;
+}
 
 export default function CoveragePage() {
   const { view } = useSession();
@@ -21,90 +31,164 @@ export default function CoveragePage() {
   const sources = useApi(() => api.listWatchSources({ limit: 200 }), [], { enabled: canSeeSources });
   const med = useMemo(() => new Map((medicines.data?.items ?? []).map((m) => [m.id, m])), [medicines.data]);
   const lic = useMemo(() => new Map((licences.data?.items ?? []).map((l) => [l.id, l])), [licences.data]);
-  const src = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.id, s])), [sources.data]);
 
-  if (cov.error) return (
-    <div className="stack">
-      <PageHeader title="Coverage" />
-      <ErrorState error={cov.error} onRetry={cov.reload} />
-    </div>
+  const head = (
+    <PageHeader
+      eyebrow="Coverage"
+      title="Silence is not safety."
+      subtitle="No alert about a licence may only mean it has no reliance link, or a source stopped delivering. Both are listed here so they are seen, not assumed."
+    />
   );
+  if (cov.error)
+    return (
+      <div className="cv-page">
+        {head}
+        <ErrorState error={cov.error} onRetry={cov.reload} />
+      </div>
+    );
   const c = cov.data;
-  if (!c) return (
-    <div className="stack">
-      <PageHeader title="Coverage" />
-      <SkeletonLines lines={5} />
-    </div>
-  );
+  if (!c)
+    return (
+      <div className="cv-page">
+        {head}
+        <SkeletonBlock height={96} />
+        <SkeletonBlock height={240} />
+      </div>
+    );
   const pct = c.licences_total ? Math.round((c.licences_with_reliance_link / c.licences_total) * 100) : 0;
-
-  const licenceCols: Column<string>[] = [
-    { key: "id", header: "Licence", render: (id) => <code>{id}</code> },
-    { key: "med", header: "Medicine", render: (id) => (lic.get(id) ? (med.get(lic.get(id)!.medicine_id)?.name ?? lic.get(id)!.medicine_id) : <span className="muted">Loading</span>) },
-    { key: "ref", header: "Government reference", render: (id) => <code className="small">{lic.get(id)?.gov_ref ?? ""}</code>, hideBelow: 900 },
-    { key: "status", header: "Status", render: (id) => humanize((lic.get(id) as Licence | undefined)?.gov_status) },
-    { key: "to", header: "Valid to", render: (id) => formatDate(lic.get(id)?.valid_to), hideBelow: 1000 },
-  ];
-  const sourceCols: Column<string>[] = [
-    { key: "id", header: "Source", render: (id) => <div className="title-cell"><span className="strong">{src.get(id)?.regulator ?? id}</span><code className="small muted">{id}</code></div> },
-    { key: "kind", header: "Kind", render: (id) => humanize(src.get(id)?.kind), hideBelow: 900 },
-    { key: "h", header: "Health", render: (id) => <HealthPill s={src.get(id)} /> },
-    { key: "last", header: "Last success", render: (id) => (src.get(id)?.last_success_at ? <span title={formatDateTime(src.get(id)!.last_success_at)}>{formatRelative(src.get(id)!.last_success_at)}</span> : <span className="muted">Never</span>), hideBelow: 1000 },
-    { key: "err", header: "Last error", render: (id) => src.get(id)?.last_error ?? <span className="muted">None</span> },
-  ];
+  // TODO(api): "licences the watch cannot match" is shown as licences_without_link; the API does not say whether the two are the same — see docs/implementation/BACKEND_GAPS.md
+  const cannotMatch = c.licences_without_link.length;
+  // TODO(api): unhealthy_sources is a list of unlabeled strings, assumed to be source ids — see docs/implementation/BACKEND_GAPS.md
+  const unhealthy = new Set(c.unhealthy_sources);
+  const sourceList = sources.data?.items ?? [];
 
   return (
-    <div className="stack">
-      <PageHeader title="Coverage" subtitle="Where the watch could be quiet without anyone knowing." />
-      <Callout tone="look" title="Silence is not safety">
-        No alert about a licence does not mean its reference approval is fine. It may mean the licence has no reliance link, or that the source stopped delivering. Both are listed here so they are seen, not assumed.
-      </Callout>
+    <div className="cv-page">
+      {head}
+      <section className="card stats" aria-label="Coverage counts">
+        <div className="stat">
+          <span className="stat-value cv-stat-num">
+            {c.licences_with_reliance_link} of {c.licences_total}
+          </span>
+          <span className="stat-label">Licences with a reliance link</span>
+          <div className="cv-bar" role="img" aria-label={`${pct} percent of licences have a reliance link`}>
+            <span style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <div className="stat">
+          <span className={`stat-value cv-stat-num ${cannotMatch ? "cv-look" : ""}`}>{cannotMatch}</span>
+          <span className="stat-label">Licences the watch cannot match</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value cv-stat-num">{c.sources_total}</span>
+          <span className="stat-label">Sources watched</span>
+        </div>
+        <div className="stat">
+          <span className={`stat-value cv-stat-num ${unhealthy.size ? "cv-bad" : ""}`}>{unhealthy.size}</span>
+          <span className="stat-label">{unhealthy.size === 1 ? "Source not delivering" : "Sources not delivering"}</span>
+        </div>
+      </section>
 
-      <div className="wstat-row">
-        <div className="wstat">
-          <div className="wstat-value">{c.licences_with_reliance_link} of {c.licences_total}</div>
-          <div className="wstat-label">Licences with a reliance link</div>
-          <div className="cov-bar" role="img" aria-label={`${pct} percent of licences have a reliance link`}><span style={{ width: `${pct}%` }} /></div>
+      <div className="cv-grid">
+        <div className="cv-col">
+          <div className="cv-sec-head">
+            <h2>Licences with no reliance link</h2>
+            <span className="sub">{cannotMatch}</span>
+          </div>
+          <section className="card cv-list" aria-label="Licences with no reliance link">
+            <div className="tbl" style={{ ["--tbl-cols" as string]: LIC_COLS }}>
+              <div className="tbl-head">
+                <span>Licence</span>
+                <span>Medicine</span>
+                <span>Status</span>
+                <span>Valid to</span>
+              </div>
+              {!cannotMatch ? <EmptyState title="Every licence has a reliance link" icon="check" /> : null}
+              {c.licences_without_link.map((id) => {
+                const l = lic.get(id);
+                const name = l ? (med.get(l.medicine_id)?.name ?? l.medicine_id) : undefined;
+                return (
+                  <div key={id} className="tbl-row hov">
+                    <span className="cv-code nowrap">{id}</span>
+                    <span className="cv-cell">
+                      {l || !licences.loading ? (
+                        <>
+                          <span className="cv-name truncate" title={name ?? "Licence details not available"}>
+                            {name ?? "Licence details not available"}
+                          </span>
+                          <span className="sub truncate" title={l?.gov_ref ?? undefined}>
+                            {l?.gov_ref ?? "No government reference"}
+                          </span>
+                        </>
+                      ) : (
+                        <SkeletonBlock height={36} />
+                      )}
+                    </span>
+                    <span>{l ? <Pill tone={licenceTone(l.gov_status)} size="sm">{humanize(l.gov_status)}</Pill> : <span className="sub">Unknown</span>}</span>
+                    <span className="sub nowrap">{l?.valid_to ? formatDate(l.valid_to) : "Not stated"}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
-        <div className={`wstat ${c.licences_without_link.length ? "wstat-warn" : ""}`}>
-          <div className="wstat-value">{c.licences_without_link.length}</div>
-          <div className="wstat-label">Licences the watch cannot match</div>
-        </div>
-        <div className="wstat">
-          <div className="wstat-value">{c.sources_total}</div>
-          <div className="wstat-label">Sources watched</div>
-        </div>
-        <div className={`wstat ${c.unhealthy_sources.length ? "wstat-warn" : ""}`}>
-          <div className="wstat-value">{c.unhealthy_sources.length}</div>
-          <div className="wstat-label">Sources not delivering</div>
+
+        <div className="cv-col">
+          <div className="cv-sec-head">
+            <h2>Sources</h2>
+            <span className="sub">{canSeeSources && sources.data ? sourceList.length : ""}</span>
+          </div>
+          <section className="card cv-list" aria-label="Sources">
+            {!canSeeSources ? (
+              <>
+                {c.unhealthy_sources.map((id) => (
+                  <div key={id} className="cv-src">
+                    <span className="cv-src-dot cv-fail" aria-hidden="true" />
+                    <span className="cv-cell">
+                      <span className="cv-name clamp2" title={id}>{id}</span>
+                      <span className="sub">Not delivering</span>
+                    </span>
+                    <span className="cv-src-state"><Pill tone="held" size="sm">Not delivering</Pill></span>
+                  </div>
+                ))}
+                {!c.unhealthy_sources.length ? <EmptyState title="Every source is delivering" icon="check" /> : null}
+                <p className="sub cv-foot">Source details are visible to Case Officers and Platform Admins.</p>
+              </>
+            ) : sources.error ? (
+              <ErrorState error={sources.error} onRetry={sources.reload} />
+            ) : sources.loading && !sources.data ? (
+              <>
+                <SkeletonBlock height={64} />
+                <SkeletonBlock height={64} />
+              </>
+            ) : !sourceList.length ? (
+              <EmptyState title="No sources set up yet" icon="radar" />
+            ) : (
+              sourceList.map((s) => <SourceRow key={s.id} s={s} flagged={unhealthy.has(s.id)} />)
+            )}
+          </section>
         </div>
       </div>
-
-      <Panel title={`Licences with no reliance link (${c.licences_without_link.length})`} padded={false}>
-        <p className="muted small" style={{ margin: 0, padding: "var(--sp-3) var(--sp-4) 0" }}>
-          A foreign notice can only match a licence by what it names or by a recorded reliance link. These licences have no link, so a notice about their reference approval would not find them.
-        </p>
-        <Table caption="Licences with no reliance link" dense rows={c.licences_without_link} rowKey={(id) => id} columns={licenceCols} empty={<EmptyState title="Every licence has a reliance link" icon="check" />} />
-      </Panel>
-
-      <Panel title={`Sources not delivering (${c.unhealthy_sources.length})`} padded={false}>
-        <p className="muted small" style={{ margin: 0, padding: "var(--sp-3) var(--sp-4) 0" }}>
-          A source that fails, returns nothing or changes layout produces no notices. That looks exactly like a quiet week.
-        </p>
-        {!canSeeSources && c.unhealthy_sources.length ? (
-          <div style={{ padding: "var(--sp-3) var(--sp-4)" }}>
-            <KeyValue items={[{ label: "Source ids", value: c.unhealthy_sources.join(", "), mono: true }]} />
-            <p className="muted xsmall" style={{ marginBottom: 0 }}>Source details are visible to Case Officers and Platform Admins.</p>
-          </div>
-        ) : (
-          <Table caption="Sources not delivering" dense rows={c.unhealthy_sources} rowKey={(id) => id} columns={sourceCols} loading={canSeeSources && sources.loading && !sources.data} empty={<EmptyState title="Every source is delivering" icon="check" />} />
-        )}
-      </Panel>
     </div>
   );
 }
 
-function HealthPill({ s }: { s: WatchSource | undefined }) {
-  if (!s) return <span className="muted">Unknown</span>;
-  return <Pill tone="held" icon="alert-triangle" size="sm">{humanize(s.health)}</Pill>;
+function SourceRow({ s, flagged }: { s: WatchSource; flagged: boolean }) {
+  const bad = flagged || s.health === "failing" || s.health === "zero_yield" || s.health === "layout_changed";
+  const tone = bad ? "held" : s.health === "healthy" ? "pass" : "neutral";
+  // TODO(api): WatchSource has no display name; the regulator stands in — see docs/implementation/BACKEND_GAPS.md
+  const name = s.regulator;
+  const detail = s.last_error && bad ? s.last_error : (KIND[s.kind] ?? humanize(s.kind));
+  return (
+    <div className="cv-src">
+      <span className={`cv-src-dot ${bad ? "cv-fail" : s.health === "healthy" ? "cv-ok" : ""}`} aria-hidden="true" />
+      <span className="cv-cell">
+        <span className="cv-name clamp2" title={s.notes ? `${name} · ${s.notes}` : name}>{name}</span>
+        <span className="sub truncate" title={detail}>{detail}</span>
+      </span>
+      <span className="cv-src-state">
+        <Pill tone={tone} size="sm">{s.health === "manual" ? "Manual" : humanize(s.health)}</Pill>
+      </span>
+    </div>
+  );
 }

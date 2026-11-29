@@ -1,65 +1,137 @@
-.notif-list {
+/* Notifications (Inbox board). Classes prefixed nf-. Tokens only. */
+.nf-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.nf-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px 32px;
+}
+.nf-top > * {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .nf-top {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+.nf-card {
+  overflow: visible;
+}
+.nf-list {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.nf-row {
+  align-items: start;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.nf-dotcell {
+  padding-top: 7px;
+}
+.nf-dot {
+  width: 8px;
+  height: 8px;
+}
+.nf-dot-urgent {
+  background: var(--held);
+}
+.nf-dot-review {
+  background: var(--look);
+}
+.nf-dot-info,
+.nf-dot-done {
+  background: var(--ink-4);
+}
+.nf-main {
   display: flex;
   flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
-.notif-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--sp-3) var(--sp-4);
-  padding: var(--sp-4);
-  border-bottom: 1px solid var(--line);
+.nf-name {
+  font-weight: 600;
 }
-.notif-item:last-child {
-  border-bottom: 0;
+.nf-level {
+  font-weight: 400;
+  color: var(--held-ink);
 }
-.notif-item-urgent {
-  border-left: 3px solid var(--held);
-}
-.notif-item-done {
-  background: var(--surface-2);
-}
-.notif-item-done .notif-title {
+.nf-done .nf-name {
   color: var(--ink-2);
   font-weight: 500;
 }
-.notif-title {
-  font-weight: 600;
-  margin: 0;
-  font-size: var(--fs-md);
+.nf-main .sub {
+  font-size: 13.5px;
 }
-.notif-body {
-  margin: 4px 0 0;
-  color: var(--ink-2);
+.nf-meta {
+  font-size: 12px;
 }
-.notif-meta {
+.nf-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-3);
+  gap: 8px;
   align-items: center;
-  margin-top: var(--sp-2);
 }
-.notif-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  align-items: flex-end;
-}
-.countdown {
+.nf-countdown {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-.countdown-late {
+.nf-late {
   color: var(--held-ink);
 }
+.nf-empty {
+  padding: 8px 0;
+}
+
+/* Urgent card */
+.nf-feature {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 24px 26px;
+  border-color: var(--held-line);
+  box-shadow: inset 4px 0 0 var(--held);
+}
+.nf-feature-ic {
+  width: 44px;
+  height: 44px;
+  background: var(--held-soft);
+  color: var(--held-ink);
+}
+.nf-feature-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nf-chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.nf-feature-title {
+  font-weight: 600;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 800px) {
-  .notif-item {
-    grid-template-columns: minmax(0, 1fr);
+  .nf-feature {
+    grid-template-columns: 44px minmax(0, 1fr);
   }
-  .notif-actions {
-    flex-direction: row;
-    align-items: center;
+  .nf-feature .nf-actions {
+    grid-column: 2;
+  }
+  .nf-row {
+    grid-template-columns: 10px minmax(0, 1fr);
+  }
+  .nf-row .nf-actions {
+    grid-column: 2;
   }
 }

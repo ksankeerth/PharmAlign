@@ -120,6 +120,7 @@ class DemoPerson(Strict):
     person_id: Identifier
     display_name: ShortText
     view: View
+    description: Optional[ShortText] = Field(None, description="What this person does in the demo now, worked out from the data, such as \"Works the case queue · 6 cases\".")
 
 
 class ViewAsRequest(Strict):
@@ -299,6 +300,7 @@ class DocumentCreate(Strict):
     update_pattern: UpdatePattern
     sharing_rights: Literal["yes", "no", "unknown"] = "unknown"
     slot_id: Optional[Identifier] = None
+    description: Optional[ShortText] = Field(None, description="One line on what the document covers, shown under its title.")
 
 
 class Document(DocumentCreate):
@@ -306,6 +308,37 @@ class Document(DocumentCreate):
     latest_version_id: Optional[Identifier] = None
     created_at: Timestamp
     next_check_on: Optional[date] = None
+
+
+class LibraryRow(Strict):
+    """One document as a list row: its latest version and this country's decision on it, in one read."""
+
+    document_id: Identifier = Field(description="Also the document's reference code, such as A-01.")
+    title: ShortText
+    description: Optional[ShortText] = None
+    issuer: ShortText
+    shelf: Shelf
+    doc_type: Slug
+    language: Language
+    version_id: Optional[Identifier] = None
+    version_label: Optional[ShortText] = None
+    review_status: Optional[DocReview] = None
+    quality_status: Optional[Literal["pass", "attention", "fail"]] = None
+    held: bool = False
+    updated_at: Optional[Timestamp] = Field(None, description="When the latest version was added.")
+    legal_status: Optional[LegalStatus] = Field(None, description="This country's decision. Empty: not decided yet.")
+    authority_level: Optional[int] = None
+    in_force_until: Optional[date] = Field(None, description="When it stopped applying here: the \"replaced on\" date.")
+    next_check_on: Optional[date] = None
+
+
+class RecentlyCited(Strict):
+    """A library document agents cited in this country's checks: how often, and when last."""
+
+    document_id: Identifier
+    title: ShortText
+    citations: Annotated[int, Field(ge=1)]
+    last_cited_at: Timestamp
 
 
 class DocumentVersion(Strict):
@@ -462,6 +495,9 @@ class AdoptionUpdate(Strict):
     legal_status: LegalStatus
     authority_level: Annotated[int, Field(ge=1, le=5, description="1 is binding law. 5 is context only.")]
     notes: Optional[Reason] = None
+    in_force_from: Optional[date] = Field(None, description="When it took effect here. Empty: the version's effective date, if any.")
+    in_force_until: Optional[date] = Field(None, description="When it stopped applying here, for a superseded document.")
+    replaced_by_version_id: Optional[Identifier] = Field(None, description="The document version that replaced it here.")
 
 
 class Adoption(AdoptionUpdate):
@@ -877,6 +913,7 @@ class Licence(Strict):
 CaseStatus = Literal[
     "intake", "in_pipeline", "held", "with_company", "in_review", "promoted", "signed", "recording", "closed"
 ]
+CaseStage = Literal["received", "ai_checks", "officer_review", "ready_to_decide", "to_be_signed", "recording", "closed"]
 
 
 class NewDossierDocument(Strict):
@@ -884,6 +921,7 @@ class NewDossierDocument(Strict):
     blob_ref: Identifier = Field(description="File already stored. Comes from the connector or simulation.")
     language: Language
     module_hint: Optional[ShortText] = None
+    file_hash: Optional[Fingerprint] = Field(None, description="sha256 of the file as received, from whoever stored it.")
 
 
 class CaseCreate(Strict):
@@ -908,6 +946,9 @@ class CaseSummary(Strict):
     blocking_checks_open: int = 0
     next_deadline: Optional[Timestamp] = None
     created_at: Timestamp
+    stage: Optional[CaseStage] = Field(None, description="Where the case is on the queue's journey. Set on the queue list only.")
+    recommendation_choice: Optional[Slug] = Field(None, description="The current recommendation's choice. Set on the queue list only.")
+    open_questions: int = Field(0, description="Questions to the company that are drafted or sent and not yet closed. Set on the queue list only.")
 
 
 class CaseDetail(CaseSummary):
@@ -958,6 +999,7 @@ class DossierDocument(Strict):
     pages: Optional[int] = None
     language: Language
     suspect_pages: list[int] = Field(default_factory=list)
+    file_hash: Optional[Fingerprint] = Field(None, description="sha256 of the file as received. Null when the sender gave none.")
 
 
 class DossierPage(Strict):
@@ -1046,6 +1088,8 @@ class WaiverView(Strict):
     fingerprint: Fingerprint
     at: Timestamp
     valid: bool = Field(description="False once the evidence has changed.")
+    check_result_id: Optional[Identifier] = Field(None, description="The check result it waives. Set in lists that hold waivers of several checks.")
+    check_id: Optional[Identifier] = None
 
 
 class ConfirmationView(Strict):
@@ -1055,6 +1099,17 @@ class ConfirmationView(Strict):
     fingerprint: Fingerprint
     at: Timestamp
     valid: bool
+
+
+class EvidenceSource(Strict):
+    """Where a dossier quote sits: the file, its page and its language. Worked out from the quote's anchor."""
+
+    anchor: Identifier
+    document_id: Identifier
+    filename: ShortText
+    module: Optional[ShortText] = None
+    page: Optional[int] = None
+    language: Language
 
 
 class CheckDetail(CheckResult):
@@ -1075,6 +1130,10 @@ class CheckDetail(CheckResult):
     open_threads: int = 0
     fingerprint: Fingerprint = Field(description="Send this back when confirming or waiving.")
     evidence_opened_at: Optional[Timestamp] = None
+    evidence_sources: list[EvidenceSource] = Field(
+        default_factory=list,
+        description="The file, page and language of each dossier anchor quoted on this check. Library anchors are not listed.",
+    )
 
 
 class GateDecisionView(Strict):
@@ -1131,10 +1190,27 @@ class RecheckRequest(Strict):
         return self
 
 
+class ConflictSide(Strict):
+    """One of the differing values, with where it was read."""
+
+    value: ShortText
+    number: Optional[float] = None
+    unit: Optional[Annotated[str, Field(max_length=32)]] = None
+    check_id: Identifier = Field(description="The check whose extraction found it.")
+    anchor: Optional[Identifier] = None
+    document_id: Optional[Identifier] = None
+    filename: Optional[ShortText] = None
+    page: Optional[int] = None
+    language: Optional[Language] = None
+
+
 class ConflictView(Strict):
     fact: Slug
     values: list[ShortText]
     check_ids: list[Identifier]
+    sides: list[ConflictSide] = Field(
+        default_factory=list, description="Each differing value with its number, unit and the file, page and language it was quoted from. Filled when the recommendations are read.",
+    )
 
 
 class RecommendationVersion(Strict):
@@ -1157,6 +1233,10 @@ class SpotCheck(Strict):
     assigned_to: Optional[Identifier] = None
     status: Literal["open", "agree", "disagree"]
     note: Optional[Reason] = None
+    completed_by: Optional[Identifier] = None
+    completed_at: Optional[Timestamp] = None
+    evidence_files: int = Field(0, description="Dossier files the check quotes. Set on the list.")
+    case_files: int = Field(0, description="Dossier files in the case, so a scan can say \"11 of 11 files\". Set on the list.")
 
 
 class SpotCheckComplete(Strict):
@@ -1205,10 +1285,15 @@ class Thread(Strict):
     created_at: Timestamp
     resolved_by: Optional[Identifier] = None
     resolved_at: Optional[Timestamp] = None
+    resolution_note: Optional[Reason] = Field(None, description="The note given when the thread was resolved. It is also the last comment.")
 
 
 class ThreadResolve(Strict):
     note: Optional[Reason] = None
+
+
+class ThreadReopen(Strict):
+    reason: Reason
 
 
 class Question(Strict):
@@ -1222,15 +1307,21 @@ class Question(Strict):
     sent_at: Optional[Timestamp] = None
     reply_due_at: Optional[Timestamp] = None
     clock_stopped: bool = False
+    topic: Optional[ShortText] = Field(None, description="A few words on what it asks about. When none was given, the names of the linked checks.")
+    rationale: Optional[ShortText] = Field(None, description="Why it is asked. When none was given, the first linked check's finding.")
 
 
 class QuestionCreate(Strict):
     check_ids: Annotated[list[Identifier], Field(min_length=1)]
     texts: dict[Language, Annotated[str, Field(min_length=1)]]
+    topic: Optional[ShortText] = None
+    rationale: Optional[ShortText] = None
 
 
 class QuestionUpdate(Strict):
     texts: dict[Language, Annotated[str, Field(min_length=1)]]
+    topic: Optional[ShortText] = None
+    rationale: Optional[ShortText] = None
 
 
 class QuestionSend(Strict):
@@ -1250,6 +1341,8 @@ class PromotionCheck(Strict):
     can_promote: bool
     guards: list[GuardResult]
     fingerprint: Fingerprint
+    questions_draft: int = Field(0, description="Questions to the company drafted and not yet sent or closed. Each one is its own failed guard.")
+    questions_sent: int = Field(0, description="Questions sent and not yet closed.")
 
 
 class PromoteRequest(Strict):
@@ -1265,12 +1358,21 @@ class Promotion(Strict):
     at: Timestamp
 
 
+class UnhealthySource(Strict):
+    id: Identifier
+    regulator: ShortText
+    name: Optional[ShortText] = None
+    health: Slug
+    message: Optional[ShortText] = None
+
+
 class ForeignStatus(Strict):
     reliance_basis_id: Optional[Identifier] = None
     last_checked_at: Optional[Timestamp] = None
     sources_healthy: bool
     open_notices: int = 0
     warning: Optional[ShortText] = None
+    unhealthy_sources: list[UnhealthySource] = Field(default_factory=list, description="Each source that is not delivering, so the warning can name it.")
 
 
 class SigningPackage(Strict):
@@ -1287,6 +1389,8 @@ class SigningPackage(Strict):
     proposed_action: ShortText
     guards: list[GuardResult]
     legal_effect: Literal["legal_act", "record_only", "demonstration_only"]
+    promoted_by: Optional[Identifier] = Field(None, description="The person who reviewed the recommendation and sent the case to be signed.")
+    promoted_at: Optional[Timestamp] = None
 
 
 class DecisionCreate(Strict):
@@ -1402,6 +1506,8 @@ WatchTarget = Literal["licence", "case", "site", "none"]
 
 class WatchSourceCreate(Strict):
     regulator: ShortText
+    name: Optional[ShortText] = Field(None, description="How people tell sources apart. Empty: the regulator and the topic, such as \"Agency A · recalls\".")
+    topic: Optional[ShortText] = Field(None, description="What this source carries, such as notices or recalls.")
     url: Optional[Annotated[str, Field(max_length=2000)]] = None
     kind: Literal["web_page", "feed", "staged", "manual"]
     check_every_minutes: Annotated[int, Field(ge=1)]
@@ -1442,6 +1548,10 @@ class NoticeSummary(Strict):
     severity: Slug = Field(description="Set first by code. An explanation can raise it, never lower it.")
     match_count: int
     unmatched: bool
+    review_state: Optional[Literal["review", "rereview_opened", "dismissed", "no_match"]] = Field(
+        None, description="What people did with its matches: `review` while any is open, then `rereview_opened` if any opened a re-review, else `dismissed`. Set on the notice list.",
+    )
+    open_matches: int = Field(0, description="Matches still waiting for a person. Set on the notice list.")
 
 
 class NoticeRevision(Strict):
@@ -1451,6 +1561,13 @@ class NoticeRevision(Strict):
     content_hash: Fingerprint
     is_retraction: bool = False
     text: Optional[str] = Field(None, description="The notice text of this revision, as the regulator published it.")
+
+
+class ReliedOn(Strict):
+    regulator: ShortText
+    approval_ref: ShortText
+    approved_on: date
+    verified: bool = False
 
 
 class WatchMatch(Strict):
@@ -1465,6 +1582,9 @@ class WatchMatch(Strict):
     decided_at: Optional[Timestamp] = None
     reason: Optional[Reason] = None
     rereview_case_id: Optional[Identifier] = Field(None, description="The re-review case opened from this match.")
+    target_label: Optional[ShortText] = Field(None, description="The medicine of a case or licence, or the site's name. Set when matches are read.")
+    site: Optional[ShortText] = Field(None, description="The manufacturing site the notice names, when the match is by site.")
+    relied_on: Optional[ReliedOn] = Field(None, description="The foreign approval the case or licence relies on, when it has one.")
 
 
 class NoticeAssessmentView(Strict):
@@ -1499,12 +1619,24 @@ class WatchIncident(Strict):
     status: Literal["open", "closed"]
 
 
+class UnlinkedLicence(Strict):
+    """A licence with no reliance link: no foreign notice can ever match it, so silence about it means nothing."""
+
+    id: Identifier
+    medicine: Optional[ShortText] = None
+    gov_ref: Optional[Identifier] = None
+    gov_status: Optional[Slug] = None
+    valid_to: Optional[date] = None
+
+
 class WatchCoverage(Strict):
     licences_total: int
     licences_with_reliance_link: int
-    licences_without_link: list[Identifier]
+    licences_without_link: list[Identifier] = Field(description="The licences the watch cannot match: they have no reliance link.")
     sources_total: int
-    unhealthy_sources: list[Identifier]
+    unhealthy_sources: list[Identifier] = Field(description="Ids of the sources not delivering.")
+    unlinked_licences: list[UnlinkedLicence] = Field(default_factory=list, description="The same licences as `licences_without_link`, with what a list shows.")
+    sources_not_delivering: list[UnhealthySource] = Field(default_factory=list, description="The same sources as `unhealthy_sources`, named.")
 
 
 class StagedNotice(Strict):
@@ -1560,9 +1692,20 @@ class AssistantCitation(Evidence):
     legal_status: Optional[LegalStatus] = None
     article: Optional[ShortText] = None
     page: Optional[int] = None
+    in_force_from: Optional[date] = Field(None, description="From this country's adoption, else the version's effective date.")
+    in_force_until: Optional[date] = None
+    replaced_by_title: Optional[ShortText] = Field(None, description="The title of the document that replaced it, for a superseded law.")
 
 
 # ------------------------------------------------------------ Gaps
+
+
+class GapReport(Strict):
+    """A person reports that the knowledge base had no source in force for a question."""
+
+    question: ShortText
+    searches: list[ShortText] = Field(default_factory=list, description="The searches the assistant listed with its no-source answer.")
+    note: Optional[Reason] = None
 
 
 class GapAnalysisCreate(Strict):
@@ -1694,6 +1837,16 @@ class ComparisonRow(Strict):
     aspect: ShortText
     governed: ShortText
     ungoverned: ShortText
+    governed_detail: Optional[ShortText] = Field(None, description="A short line under the governed value, such as \"A-01 · in force\".")
+    ungoverned_detail: Optional[ShortText] = None
+
+
+class ComparisonVerdict(Strict):
+    """The one question the comparison answers, and each run's answer."""
+
+    question: ShortText
+    governed: ShortText
+    ungoverned: ShortText
 
 
 class SimulationComparison(Strict):
@@ -1703,6 +1856,7 @@ class SimulationComparison(Strict):
     governed_simulation_id: Identifier
     ungoverned_simulation_id: Identifier
     rows: list[ComparisonRow]
+    verdict: Optional[ComparisonVerdict] = None
 
 
 # ------------------------------------------------------------ Audit
@@ -1741,6 +1895,12 @@ class CaseReconstruction(Strict):
     reconstructed_fingerprint: Optional[Fingerprint] = Field(
         None, description="The signing fingerprint worked out again from these saved records. It equals the decision's `signed_payload_hash` when nothing changed. Empty until a decision is signed."
     )
+
+
+class AuditActions(Strict):
+    """The actions recorded in this workspace's log, for a filter."""
+
+    actions: list[Slug]
 
 
 class AuditVerification(Strict):

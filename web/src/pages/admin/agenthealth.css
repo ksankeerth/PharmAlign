@@ -1,0 +1,110 @@
+/* Agent health. Classes prefixed ah-. Tokens only. */
+.ah-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.ah-pad {
+  padding: 24px;
+}
+.ah-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.ah-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ah-card-off {
+  background: var(--surface-2);
+}
+.ah-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ah-name {
+  font-weight: 600;
+  min-width: 0;
+}
+.ah-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
+  gap: 8px;
+}
+.ah-metrics > span {
+  min-width: 0;
+}
+.ah-big {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ah-time {
+  display: block;
+  font-size: 14px;
+  line-height: 1.1;
+  padding-top: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ah-small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.ah-foot {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.ah-off-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ah-skel {
+  height: 118px;
+}
+.ah-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ah-section h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+}
+.ah-table {
+  overflow: hidden;
+}
+.ah-table .tbl-head,
+.ah-table .tbl-row {
+  column-gap: 12px;
+}
+.ah-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ah-svc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+}
+.ah-empty {
+  padding: 24px;
+}

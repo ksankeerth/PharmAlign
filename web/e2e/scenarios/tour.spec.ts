@@ -32,8 +32,8 @@ async function expectArrowAt(tour: Locator, target: Locator) {
 }
 
 test("first visits, returning visits and replay from Settings", async ({ page }) => {
-  const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer" };
-  const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin" };
+  const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer", description: null };
+  const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin", description: null };
   const workspace = { id: "ws-ae", name: "United Arab Emirates", mode: "simulation" };
   let person = officer;
   const session = () => ({ ...person, is_demo: true, workspace });
@@ -61,26 +61,26 @@ test("first visits, returning visits and replay from Settings", async ({ page })
 
   await page.goto("/notifications");
   const tour = page.getByRole("dialog");
-  await expectArrowAt(tour, page.getByRole("link", { name: "Document library" }));
+  await expectArrowAt(tour, page.getByRole("link", { name: /^(Document )?library$/i }));
   await tour.getByRole("button", { name: "Open library" }).click();
   const categories = page.getByRole("region", { name: "Document categories" });
   await expectArrowAt(tour, categories);
   await categories.getByRole("button", { name: /Laws and regulations/ }).click();
-  await expect(page.getByRole("cell", { name: /Example medicines law/ })).toHaveCount(1);
-  await expect(page.getByRole("cell", { name: /Example quality guideline/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Example medicines law/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Example quality guideline/ })).toHaveCount(0);
   await tour.getByRole("button", { name: "Next" }).click();
   const status = page.getByRole("combobox", { name: "Legal status" });
   await expectArrowAt(tour, status);
   await status.selectOption("in_force");
   await expect(page.getByRole("heading", { name: "1 of 2 documents" })).toBeVisible();
   await tour.getByRole("button", { name: "View case journey" }).click();
-  const journey = page.getByRole("region", { name: "How a medicine application moves" });
+  const journey = page.getByRole("region", { name: "Where every application is" });
   await expect(page).toHaveURL(/\/cases$/);
   await expect(tour).toContainText("Step 4 of 4");
   await expectArrowAt(tour, journey);
   await tour.getByRole("button", { name: "Done" }).click();
   await expect(journey).toBeFocused();
-  await expect(page.getByRole("heading", { name: "How a medicine application moves" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Where every application is" })).toBeInViewport();
   await expect(page.locator(".tour-backdrop")).toHaveCount(0);
   await page.reload();
   await expect(journey).toBeVisible();

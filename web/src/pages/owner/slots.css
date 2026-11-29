@@ -1,0 +1,41 @@
+/* Required slots. Classes prefixed sl-. Tokens only. */
+.sl-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sl-pad {
+  padding: 24px;
+}
+.sl-table {
+  overflow: hidden;
+}
+.sl-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sl-name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.sl-none {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.sl-code {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.sl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.sl-skel {
+  height: 71px;
+}
+.sl-empty {
+  padding: 24px;
+}

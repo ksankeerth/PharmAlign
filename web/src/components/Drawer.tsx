@@ -16,7 +16,7 @@ export interface DrawerProps {
   width?: number;
 }
 
-export function Drawer({ open, onClose, title, subtitle, children, footer, width = 520 }: DrawerProps) {
+export function Drawer({ open, onClose, title, subtitle, children, footer, width = 620 }: DrawerProps) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, open, onClose);
   if (!open) return null;

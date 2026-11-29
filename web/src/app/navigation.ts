@@ -9,38 +9,42 @@ export interface NavItem {
   icon: IconName;
   /** Match the path exactly (for parents of other items). */
   end?: boolean;
+  /** A live count shown at the end of the item. */
+  badge?: "unread" | "gaps";
 }
 
 export interface NavSection {
   label: string;
   items: NavItem[];
+  /** Tighter rows, for the longer admin navigation. */
+  dense?: boolean;
 }
 
 const WATCH: NavSection = {
   label: "Foreign watch",
   items: [
-    { to: "/watch/notices", label: "Foreign notices", icon: "radar" },
+    { to: "/watch/notices", label: "Notices", icon: "radar" },
     { to: "/watch/matches", label: "Matches", icon: "link" },
     { to: "/watch/incidents", label: "Incidents", icon: "layers" },
-    { to: "/watch/coverage", label: "Coverage", icon: "globe" },
+    { to: "/watch/coverage", label: "Coverage", icon: "shield" },
   ],
 };
 
 const KNOWLEDGE: NavSection = {
   label: "Knowledge",
   items: [
-    { to: "/admin/library", label: "Document library", icon: "book" },
-    { to: "/admin/kb-search", label: "Knowledge search", icon: "search" },
+    { to: "/admin/library", label: "Library", icon: "book" },
+    { to: "/admin/kb-search", label: "Search", icon: "search" },
   ],
 };
 
-const INBOX: NavSection = { label: "Inbox", items: [{ to: "/notifications", label: "Notifications", icon: "bell" }] };
+const INBOX: NavSection = { label: "Inbox", items: [{ to: "/notifications", label: "Notifications", icon: "bell", badge: "unread" }] };
 
 const CASE_NAV: NavSection[] = [
   {
     label: "Review",
     items: [
-      { to: "/cases", label: "Case queue", icon: "inbox", end: true },
+      { to: "/cases", label: "Cases", icon: "inbox", end: true },
       { to: "/cases/spot-checks", label: "Spot checks", icon: "list-checks" },
       { to: "/cases/decisions", label: "Decisions", icon: "stamp" },
     ],
@@ -50,11 +54,14 @@ const CASE_NAV: NavSection[] = [
   INBOX,
 ];
 
+// The admin navigation is longer, so its rows are dense. Notifications stay on the bell.
 const ADMIN_NAV: NavSection[] = [
   {
     label: "Knowledge",
+    dense: true,
     items: [
-      ...KNOWLEDGE.items,
+      { to: "/admin/library", label: "Document library", icon: "book" },
+      { to: "/admin/kb-search", label: "Knowledge search", icon: "search" },
       { to: "/owner/documents", label: "Document reviews", icon: "file-text" },
       { to: "/owner/adoptions", label: "Adoptions", icon: "book" },
       { to: "/owner/slots", label: "Required slots", icon: "list-checks" },
@@ -62,32 +69,34 @@ const ADMIN_NAV: NavSection[] = [
   },
   {
     label: "Policy",
+    dense: true,
     items: [
       { to: "/owner/packs", label: "Packs and versions", icon: "layers" },
-      { to: "/owner/gaps", label: "Gaps", icon: "flag" },
+      { to: "/owner/gaps", label: "Gaps", icon: "info", badge: "gaps" },
     ],
   },
   {
     label: "Operations",
+    dense: true,
     items: [
       { to: "/admin/agents", label: "Agent health", icon: "activity" },
       { to: "/admin/agent-runs", label: "Agent runs", icon: "cpu" },
       { to: "/admin/watch-sources", label: "Watch sources", icon: "radar" },
       { to: "/admin/simulations", label: "Simulations", icon: "beaker", end: true },
-      { to: "/admin/simulations/compare", label: "Governed vs ungoverned", icon: "compare" },
+      { to: "/admin/simulations/compare", label: "Governed test", icon: "compare" },
       { to: "/admin/people", label: "People and roles", icon: "users" },
       { to: "/admin/demo", label: "Demo", icon: "database" },
     ],
   },
   {
     label: "Audit",
+    dense: true,
     items: [
       { to: "/audit", label: "Audit log", icon: "history", end: true },
       { to: "/audit/cases", label: "Case reconstruction", icon: "file-text" },
       { to: "/audit/verify", label: "Log verification", icon: "shield" },
     ],
   },
-  INBOX,
 ];
 
 // The UI has two roles, so the five views share two navigations (see lib/roles.ts).

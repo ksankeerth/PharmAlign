@@ -23,7 +23,7 @@ export function usePersonName(): (id: string | null | undefined) => string {
 }
 
 const STATE: Record<PackState, { tone: Tone; icon: IconName; label: string; hint: string }> = {
-  draft: { tone: "neutral", icon: "pen", label: "Draft", hint: "Can be edited. Not yet simulated." },
+  draft: { tone: "look", icon: "pen", label: "Draft", hint: "Can be edited. Not yet simulated." },
   simulated: { tone: "accent", icon: "beaker", label: "Simulated", hint: "Tested against scenarios. Waiting for a second person." },
   approved: { tone: "look", icon: "user-check", label: "Approved", hint: "Approved by a second person. Not yet in use." },
   active: { tone: "pass", icon: "check", label: "Active", hint: "New cases start on this version." },

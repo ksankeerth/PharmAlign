@@ -94,7 +94,7 @@ export default function ConnectionsPage() {
                 columns={[
                   { key: "k", header: `Conformance (${c.results.length - failed} of ${c.results.length} pass)`, render: (r) => CONFORMANCE[r.key] ?? humanize(r.key) },
                   { key: "p", header: "Result", width: "110px", render: (r) => (r.passed ? <Pill tone="pass" icon="check" size="sm">Pass</Pill> : <Pill tone="held" icon="x" size="sm">Fail</Pill>) },
-                  { key: "d", header: "Detail", render: (r) => <span className="small">{r.detail ?? <span className="muted">None</span>}</span> },
+                  { key: "d", header: "Detail", render: (r) => <span className="small">{r.detail ?? ""}</span> },
                 ]}
               />
             </div>

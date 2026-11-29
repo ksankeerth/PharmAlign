@@ -1,7 +1,7 @@
 // The top bar: wordmark, workspace name, mode badge, Ask, notifications, View as, and
 // a settings menu (theme).
 import { Link, useNavigate } from "react-router-dom";
-import { api, refreshAll } from "../api";
+import { api, CONTRACT_VERSION, refreshAll } from "../api";
 import { Icon, Menu, MenuDivider, MenuItem, MenuLabel, useToast } from "../components";
 import { useApi } from "../hooks/useApi";
 import { formatRelative } from "../lib/format";
@@ -32,11 +32,13 @@ const MODE_TITLE: Record<string, string> = {
 export function Wordmark() {
   return (
     <Link to="/" className="wordmark" aria-label="PharmAlign home">
-      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="var(--accent)" />
-        <path d="M9 22V10h7a4.5 4.5 0 0 1 0 9h-7" fill="none" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M17 22h6" stroke="var(--on-accent)" strokeOpacity="0.7" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
+      <span className="wordmark-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M5 8h10" />
+          <path d="M9 12h10" />
+          <path d="M5 16h10" />
+        </svg>
+      </span>
       <span>PharmAlign</span>
     </Link>
   );
@@ -64,8 +66,8 @@ function NotificationBell() {
       width={360}
       trigger={(p) => (
         <button type="button" className={`topbar-icon-btn ${urgent ? "bell-urgent" : ""}`} aria-label={`Notifications, ${unread.length} unread`} {...p}>
-          <Icon name="bell" size={18} />
-          {unread.length ? <span className="bell-count num">{unread.length}</span> : null}
+          <Icon name="bell" size={20} />
+          {unread.length ? <span className="bell-dot" aria-hidden="true" /> : null}
         </button>
       )}
     >
@@ -121,8 +123,10 @@ function AskButton() {
       title={`Ask the Knowledge Assistant (${ASK_SHORTCUT})`}
       onClick={() => setOpen(!open)}
     >
-      <Icon name="message" size={15} />
-      <span>Ask</span>
+      <span className="ask-btn-label">
+        <Icon name="message" size={16} />
+        <span className="truncate">Ask about a case or the law</span>
+      </span>
       <kbd aria-hidden="true">{ASK_SHORTCUT}</kbd>
     </button>
   );
@@ -159,23 +163,20 @@ export function TopBar({ onToggleNav, onTakeTour }: { onToggleNav: () => void; o
       <Wordmark />
 
       {workspace ? (
-        <span className="ws-switch ws-label" title={`${workspace.authority_name}. No real authority's name or branding is used.`}>
-          <Icon name="globe" />
+        <span className="ws-label" title={`${workspace.authority_name}. No real authority's name or branding is used.`}>
+          <Icon name="globe" size={16} />
           <span className="ws-name truncate">{workspace.name}</span>
         </span>
       ) : null}
 
+      <AskButton />
+
       {workspace ? (
         <span className="mode-badge" title={MODE_TITLE[workspace.mode]}>
-          <Icon name="beaker" size={13} />
-          <span>{MODE_LABEL[workspace.mode] ?? workspace.mode}</span>
-          {workspace.mode === "simulation" ? <span className="mode-badge-sub">synthetic data</span> : null}
+          {workspace.mode === "simulation" ? "Synthetic data" : (MODE_LABEL[workspace.mode] ?? workspace.mode)}
         </span>
       ) : null}
 
-      <div className="topbar-spacer" />
-
-      <AskButton />
       <RefreshButton />
       <NotificationBell />
 
@@ -191,7 +192,6 @@ export function TopBar({ onToggleNav, onTakeTour }: { onToggleNav: () => void; o
               <span className="viewas-name">{me?.display_name ?? "Loading"}</span>
               <span className="viewas-view">{roleLabel(me?.view)}</span>
             </span>
-            <Icon name="chevron-down" size={14} />
           </button>
         )}
       >
@@ -258,6 +258,8 @@ export function TopBar({ onToggleNav, onTakeTour }: { onToggleNav: () => void; o
                 </MenuItem>
               </>
             ) : null}
+            <MenuDivider />
+            <div className="menu-note mono">contract {CONTRACT_VERSION}</div>
             {actsAs(me?.view, "platform_admin") ? (
               <>
                 <MenuDivider />

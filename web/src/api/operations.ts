@@ -16,7 +16,7 @@ export interface OperationMeta {
 }
 
 export const CONTRACT_TITLE = "PharmAlign Server API";
-export const CONTRACT_VERSION = "1.6.0";
+export const CONTRACT_VERSION = "1.7.0";
 
 export const OPERATIONS = {
   get_api_v1_me: { method: "GET", path: "/api/v1/me", summary: "Who is signed in, and in which view", tag: "Identity", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
@@ -52,6 +52,8 @@ export const OPERATIONS = {
   get_api_v1_document_versions_version_id_chunks: { method: "GET", path: "/api/v1/document-versions/{version_id}/chunks", summary: "Preview chunks", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   get_api_v1_document_versions_version_id_quality: { method: "GET", path: "/api/v1/document-versions/{version_id}/quality", summary: "Quality gate result and flagged pages", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   post_api_v1_document_versions_version_id_review: { method: "POST", path: "/api/v1/document-versions/{version_id}/review", summary: "Approve or reject a version", tag: "Document library", views: ["process_owner"], simulationOnly: false, stream: false },
+  get_api_v1_workspaces_workspace_id_library_rows: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/library-rows", summary: "The library as list rows, with this country's status", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
+  get_api_v1_workspaces_workspace_id_recently_cited: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/recently-cited", summary: "Library documents agents cited most recently", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   get_api_v1_workspaces_workspace_id_adoptions: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/adoptions", summary: "This country's status for each document", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   put_api_v1_workspaces_workspace_id_adoptions_version_id: { method: "PUT", path: "/api/v1/workspaces/{workspace_id}/adoptions/{version_id}", summary: "Set this country's legal status and level", tag: "Document library", views: ["process_owner"], simulationOnly: false, stream: false },
   get_api_v1_workspaces_workspace_id_slots: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/slots", summary: "Required document slots and their status", tag: "Document library", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
@@ -105,6 +107,7 @@ export const OPERATIONS = {
   post_api_v1_cases_case_id_threads: { method: "POST", path: "/api/v1/cases/{case_id}/threads", summary: "Comment on a check, page or clause", tag: "Review and questions", views: ["case_officer","decision_maker"], simulationOnly: false, stream: false },
   post_api_v1_threads_thread_id_comments: { method: "POST", path: "/api/v1/threads/{thread_id}/comments", summary: "Reply", tag: "Review and questions", views: ["case_officer","decision_maker"], simulationOnly: false, stream: false },
   post_api_v1_threads_thread_id_resolve: { method: "POST", path: "/api/v1/threads/{thread_id}/resolve", summary: "Resolve", tag: "Review and questions", views: ["case_officer","decision_maker"], simulationOnly: false, stream: false },
+  post_api_v1_threads_thread_id_reopen: { method: "POST", path: "/api/v1/threads/{thread_id}/reopen", summary: "Reopen a resolved thread", tag: "Review and questions", views: ["case_officer","decision_maker"], simulationOnly: false, stream: false },
   get_api_v1_cases_case_id_questions: { method: "GET", path: "/api/v1/cases/{case_id}/questions", summary: "Drafted and sent questions", tag: "Review and questions", views: ["case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   post_api_v1_cases_case_id_questions: { method: "POST", path: "/api/v1/cases/{case_id}/questions", summary: "Write a question", tag: "Review and questions", views: ["case_officer"], simulationOnly: false, stream: false },
   patch_api_v1_questions_question_id: { method: "PATCH", path: "/api/v1/questions/{question_id}", summary: "Edit a draft", tag: "Review and questions", views: ["case_officer"], simulationOnly: false, stream: false },
@@ -121,6 +124,7 @@ export const OPERATIONS = {
   get_api_v1_proposals: { method: "GET", path: "/api/v1/proposals", summary: "Proposals, by state", tag: "Government proposals", views: ["platform_admin","auditor"], simulationOnly: false, stream: false },
   get_api_v1_proposals_proposal_id: { method: "GET", path: "/api/v1/proposals/{proposal_id}", summary: "State, attempts and government reference", tag: "Government proposals", views: ["platform_admin","auditor","case_officer","decision_maker"], simulationOnly: false, stream: false },
   post_api_v1_proposals_proposal_id_manual_ack: { method: "POST", path: "/api/v1/proposals/{proposal_id}/manual-ack", summary: "Record an outcome by hand, for a portal with no API", tag: "Government proposals", views: ["case_officer"], simulationOnly: false, stream: false },
+  post_api_v1_proposals_proposal_id_read_back: { method: "POST", path: "/api/v1/proposals/{proposal_id}/read-back", summary: "Ask the government system what it holds for this proposal", tag: "Government proposals", views: ["case_officer"], simulationOnly: false, stream: false },
   get_api_v1_connections: { method: "GET", path: "/api/v1/connections", summary: "Government connections and their checks", tag: "Government proposals", views: ["platform_admin","process_owner"], simulationOnly: false, stream: false },
   post_api_v1_connections: { method: "POST", path: "/api/v1/connections", summary: "Register a connection", tag: "Government proposals", views: ["platform_admin"], simulationOnly: false, stream: false },
   post_api_v1_connections_connection_id_check: { method: "POST", path: "/api/v1/connections/{connection_id}/check", summary: "Run conformance checks", tag: "Government proposals", views: ["platform_admin"], simulationOnly: false, stream: false },
@@ -140,6 +144,7 @@ export const OPERATIONS = {
   post_api_v1_assistant_sessions: { method: "POST", path: "/api/v1/assistant/sessions", summary: "Start a chat, scoped to you, and to a case if you name one", tag: "Knowledge Assistant", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: false },
   post_api_v1_assistant_sessions_session_id_turns: { method: "POST", path: "/api/v1/assistant/sessions/{session_id}/turns", summary: "One turn, streamed", tag: "Knowledge Assistant", views: ["platform_admin","process_owner","case_officer","decision_maker","auditor"], simulationOnly: false, stream: true },
   get_api_v1_workspaces_workspace_id_gap_signals: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/gap-signals", summary: "Signals counted by code", tag: "Gaps", views: ["process_owner","auditor"], simulationOnly: false, stream: false },
+  post_api_v1_workspaces_workspace_id_gap_signals: { method: "POST", path: "/api/v1/workspaces/{workspace_id}/gap-signals", summary: "Report a possible gap", tag: "Gaps", views: ["case_officer","decision_maker","process_owner"], simulationOnly: false, stream: false },
   post_api_v1_workspaces_workspace_id_gap_analyses: { method: "POST", path: "/api/v1/workspaces/{workspace_id}/gap-analyses", summary: "Run the Gap Analyst", tag: "Gaps", views: ["process_owner"], simulationOnly: false, stream: false },
   get_api_v1_gap_analyses_analysis_id: { method: "GET", path: "/api/v1/gap-analyses/{analysis_id}", summary: "Analysis status", tag: "Gaps", views: ["process_owner","auditor"], simulationOnly: false, stream: false },
   get_api_v1_workspaces_workspace_id_gaps: { method: "GET", path: "/api/v1/workspaces/{workspace_id}/gaps", summary: "Gap candidates", tag: "Gaps", views: ["process_owner","auditor"], simulationOnly: false, stream: false },
@@ -156,6 +161,7 @@ export const OPERATIONS = {
   post_api_v1_simulations_simulation_id_events: { method: "POST", path: "/api/v1/simulations/{simulation_id}/events", summary: "Deliver a staged event, such as a foreign notice", tag: "Simulation", views: ["platform_admin","process_owner"], simulationOnly: true, stream: false },
   get_api_v1_simulations_compare: { method: "GET", path: "/api/v1/simulations/compare", summary: "Compare a governed run with an ungoverned run", tag: "Simulation", views: ["platform_admin","process_owner"], simulationOnly: true, stream: false },
   get_api_v1_audit_events: { method: "GET", path: "/api/v1/audit-events", summary: "Filtered log", tag: "Audit", views: ["auditor"], simulationOnly: false, stream: false },
+  get_api_v1_audit_events_actions: { method: "GET", path: "/api/v1/audit-events/actions", summary: "The actions in the log, for a filter", tag: "Audit", views: ["auditor"], simulationOnly: false, stream: false },
   get_api_v1_cases_case_id_reconstruct: { method: "GET", path: "/api/v1/cases/{case_id}/reconstruct", summary: "Everything that happened, from saved records", tag: "Audit", views: ["auditor"], simulationOnly: false, stream: false },
   get_api_v1_audit_verify: { method: "GET", path: "/api/v1/audit/verify", summary: "Check that the log hasn't been altered", tag: "Audit", views: ["auditor"], simulationOnly: false, stream: false },
   get_health: { method: "GET", path: "/health", summary: "Liveness", tag: "Operations", views: null, simulationOnly: false, stream: false },

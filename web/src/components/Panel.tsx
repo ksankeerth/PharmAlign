@@ -37,7 +37,6 @@ export function Callout({ tone = "neutral", title, children, icon }: { tone?: To
 export function SyntheticTag({ label = "Synthetic" }: { label?: string }) {
   return (
     <span className="synthetic-tag" title="Synthetic data for the demo. No real company, product or person.">
-      <Icon name="beaker" size={11} />
       {label}
     </span>
   );
