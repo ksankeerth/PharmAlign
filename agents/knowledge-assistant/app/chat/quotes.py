@@ -17,6 +17,7 @@ So, for each cited document version:
 import asyncio
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -175,6 +176,7 @@ async def document_chunks(ta: TurnAnswer, passages: Sequence[dict], call_tool: C
     async def ask(document: str, quote: str) -> dict:
         args = {"query": quote[:1000], "purpose": "context", "top_k": CHECK_TOP_K, "document_ids": [document]}
         row: dict[str, Any] = {"query": quote[:200], "purpose": "context", "scope": "quote_check", "hits": 0, "documents": [document], "failed": False}
+        started = time.monotonic()
         try:
             dumped = await call_tool("search_kb", args)
         except asyncio.CancelledError:
@@ -182,7 +184,9 @@ async def document_chunks(ta: TurnAnswer, passages: Sequence[dict], call_tool: C
         except Exception as error:
             log.warning("quote check search failed: %s: %s", type(error).__name__, error)
             row["failed"] = True
+            row["ms"] = round((time.monotonic() - started) * 1000)
             return row
+        row["ms"] = round((time.monotonic() - started) * 1000)
         tool_log.record("search_kb", args, dumped)
         payload, failed = _payload(dumped)
         hits = payload.get("hits") if isinstance(payload, dict) and not failed else None

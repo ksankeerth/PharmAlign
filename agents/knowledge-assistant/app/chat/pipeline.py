@@ -88,6 +88,12 @@ def _write_log(path: str | Path, record: dict) -> None:
         log.warning("turn log not written: %s", error)
 
 
+def _took(rec: dict[str, Any], step: str, since: float) -> None:
+    """Adds the time since `since` to one step of the turn log. A step that runs twice (a retry) adds up."""
+    steps = rec["steps_ms"]
+    steps[step] = steps.get(step, 0) + round((time.monotonic() - since) * 1000)
+
+
 def _error(code: str, message: str) -> ErrorEvent:
     return ErrorEvent(code=code, message=message[:500] or code, retryable=True)
 
@@ -111,6 +117,7 @@ async def run_knowledge_turn(
         "parts": [], "history_wanted": False, "english": None, "fail_open": False, "route": "error",
         "searches": [], "widened": False, "retries": 0, "check_error": None, "citations": [], "answer_model": None,
         "how": None, "found": None, "style": "none", "sources_named": [], "search_all": False, "budget_cut": None,
+        "steps_ms": {},
     }
     deadline = started + TURN_BUDGET_SECONDS
     last_turn = held.history[-1] if held.history else None
@@ -123,7 +130,7 @@ async def run_knowledge_turn(
             del held.history[:-HISTORY_KEPT]
         if turn_log_path:
             rec["searches"] = [
-                {k: s[k] for k in ("query", "purpose", "scope", "hits", "documents")} for s in retrieved.searches
+                {k: s.get(k) for k in ("query", "purpose", "scope", "hits", "documents", "ms")} for s in retrieved.searches
             ]
             rec["passages"] = [  # what the answer model was shown, cut short: for finding out why an answer missed
                 {"anchor": q["anchor"], "document_id": q.get("document_id"), "jurisdiction": q.get("jurisdiction"), "text": (q.get("text") or "")[:240]}
@@ -139,7 +146,9 @@ async def _run(
     models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], deadline: float,
 ) -> tuple[list[dict], ErrorEvent | None]:
     # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route
+    since = time.monotonic()
     understood = await understand(request.message, held.history, classifier)
+    _took(rec, "understand", since)
     models.extend(understood.calls)
     labels, route = understood.labels, understood.route
     rec.update(how=understood.how, style=route.style, sources_named=list(route.sources_named), search_all=route.search_all)
@@ -158,7 +167,9 @@ async def _run(
     calls_before = len(held.log.calls)
     # a picked suggestion has no words of its own worth searching ("yes")
     own_words = None if understood.how == "suggestion_pick" else request.message
+    since = time.monotonic()
     found = await retrieve(route.parts, route.history_wanted, call_tool, held.log, own_words, route.search_all)
+    _took(rec, "retrieve", since)
     retrieved.passages, retrieved.searches = found.passages, found.searches
     if retrieved.all_failed:
         return [], _error("tool_error", "The library search failed. Try again.")
@@ -177,7 +188,9 @@ async def _run(
     if wants_widen:
         purpose = "context" if route.history_wanted else "requirement"
         seen = len(retrieved.passages)
+        since = time.monotonic()
         ran = await widen(retrieved, call_tool, held.log, purpose)
+        _took(rec, "widen", since)
         if ran:
             rec["widened"] = True
         if ran and len(retrieved.passages) > seen:
@@ -220,6 +233,7 @@ async def _attempt(
             rec["budget_cut"] = "retry"
             break
         rec["retries"] = attempt
+        since = time.monotonic()
         try:
             out, result = await answering.answer(route.parts, retrieved, route.history_wanted, answerer, reason, calls=models, style=route.style, deadline=deadline)
         except AllModelsBusy:
@@ -230,6 +244,7 @@ async def _attempt(
             reason = "the answer was not one JSON object in the required shape: " + (str(bad).splitlines() or [""])[0]
             rec["check_error"] = reason
             continue
+        _took(rec, "answer", since)
         rec["answer_model"] = result.model
         rec["found"] = out.found[:300]  # what the model said answers the question, for finding out why an answer missed
         if answering.is_no_source(out):
@@ -242,6 +257,7 @@ async def _attempt(
                 rec["check_error"] = reason
                 continue
             return Attempt("no_source", suggestions=list(out.suggestions))
+        since = time.monotonic()
         try:
             candidate = answering.to_turn_answer(out, retrieved, route.preface, topics.suggestions_for(route.parts), hard=attempt == RETRIES)
             check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)
@@ -255,9 +271,11 @@ async def _attempt(
             if problem := answering.citation_problems(candidate, request.message, chunks):
                 raise ValueError(problem)
         except ValueError as bad:
+            _took(rec, "check", since)
             reason = str(bad)
             rec["check_error"] = reason
             continue
+        _took(rec, "check", since)
         return Attempt("answer", ta=candidate)
     return Attempt("failed", reason=reason)
 

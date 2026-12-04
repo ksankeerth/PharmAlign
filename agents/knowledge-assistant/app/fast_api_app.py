@@ -1,7 +1,8 @@
 """The service: ADK's own routes, with the session routes (/sessions) in front and one /health.
 
 PHARMALIGN_KA_PIPELINE=on  knowledge-only sessions run the chat pipeline (app/chat). Case sessions keep the ADK agent.
-PHARMALIGN_KA_TURN_LOG     optional path: one JSON line per pipeline turn.
+PHARMALIGN_KA_TURN_LOG     optional path: one JSON line per pipeline turn, with each step's time in `steps_ms`.
+                           /dev/stdout sends it to the service's logs (Cloud Logging on Cloud Run).
 """
 import os
 

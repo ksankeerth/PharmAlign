@@ -19,6 +19,7 @@ import asyncio
 import logging
 import os
 import re
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -131,6 +132,7 @@ async def _search(
         args["countries"] = list(countries)
     row = {"query": part, "purpose": purpose, "scope": "local" if countries else "all", "hits": 0, "documents": [],
            "searched": None, "failed": False}
+    started = time.monotonic()
     try:
         dumped = await call_tool(TOOL, args)
     except asyncio.CancelledError:
@@ -138,7 +140,9 @@ async def _search(
     except Exception as error:
         log.warning("search_kb failed: %s: %s", type(error).__name__, error)
         row["failed"] = True
+        row["ms"] = round((time.monotonic() - started) * 1000)
         return row, []
+    row["ms"] = round((time.monotonic() - started) * 1000)
     tool_log.record(TOOL, args, dumped)
     payload, failed = _payload(dumped)
     if failed:

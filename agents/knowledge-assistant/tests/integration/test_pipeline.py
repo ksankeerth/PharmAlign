@@ -366,11 +366,16 @@ async def test_the_turn_log_has_one_line_per_turn_and_never_the_token(tmp_path):
     assert [r["route"] for r in rows] == ["answer", "greeting", "no_source", "language"]
     keys = {"agent_session_id", "message", "gate", "kind", "follow_up", "parts", "history_wanted", "english", "fail_open",
             "route", "searches", "widened", "passages", "models", "retries", "check_error", "citations", "answer_model", "ms",
-            "how", "found", "style", "sources_named", "search_all", "budget_cut"}
+            "how", "found", "style", "sources_named", "search_all", "budget_cut", "steps_ms"}
     assert all(set(r) == keys for r in rows)
     answer, greeting, nothing, gate = rows
     assert answer["agent_session_id"] == sid and answer["message"] == VALID_Q and answer["kind"] == "question"
-    assert answer["searches"][0] == {"query": VALID_Q, "purpose": "requirement", "scope": "all", "hits": 1, "documents": ["A-01"]}
+    first = dict(answer["searches"][0])
+    assert isinstance(first.pop("ms"), int)
+    assert first == {"query": VALID_Q, "purpose": "requirement", "scope": "all", "hits": 1, "documents": ["A-01"]}
+    assert set(answer["steps_ms"]) == {"understand", "retrieve", "answer", "check"}
+    assert all(isinstance(v, int) and v >= 0 for v in answer["steps_ms"].values())
+    assert gate["steps_ms"] == {"understand": gate["steps_ms"]["understand"]}
     assert [s["scope"] for s in answer["searches"]] == ["all", "quote_check"]
     assert [m["role"] for m in answer["models"]] == ["classifier", "answer"] and answer["retries"] == 0
     assert set(answer["models"][0]) == {"role", "model", "in", "out", "thought", "ms", "fallback", "error"}

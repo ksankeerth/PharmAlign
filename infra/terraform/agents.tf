@@ -15,6 +15,8 @@ locals {
       PHARMALIGN_KA_ANSWER_TIMEOUT = "25"
       # A model that failed is skipped this long. The default (60) would send a minute of turns to the smaller model after one slow call.
       PHARMALIGN_KA_COOLDOWN_SECONDS = "15"
+      # One JSON line per knowledge turn, with the time each step took. On Cloud Run stdout goes to Cloud Logging.
+      PHARMALIGN_KA_TURN_LOG = "/dev/stdout"
     }
   }
 }
