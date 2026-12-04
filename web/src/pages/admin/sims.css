@@ -1,0 +1,100 @@
+/* Simulations. Classes prefixed sm-. Tokens only. */
+.sm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sm-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+  align-items: start;
+}
+.sm-card-title {
+  margin: 0;
+  padding: 16px 20px;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line-soft);
+}
+.sm-scenarios,
+.sm-runs {
+  overflow: hidden;
+}
+.sm-pad {
+  padding: 24px;
+}
+.sm-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sm-name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.sm-scn {
+  padding: 14px 20px;
+  transition: background var(--d-fast) var(--ease);
+}
+.sm-scn.on,
+.sm-scn.on:hover {
+  background: var(--accent-soft);
+}
+.sm-run {
+  position: sticky;
+  top: 0;
+}
+.sm-run-title {
+  padding: 20px 24px 0;
+  border-bottom: 0;
+}
+.sm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 24px 24px;
+  min-width: 0;
+}
+.sm-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+.sm-wide {
+  grid-column: 1 / -1;
+}
+.sm-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+.sm-go {
+  height: 48px;
+  width: 100%;
+}
+.sm-skels {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 20px 12px;
+}
+.sm-foot {
+  margin: 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--line-soft);
+}
+.sm-events {
+  overflow: hidden;
+}
+.sm-events .sm-form {
+  padding-top: 12px;
+}
+@media (max-width: 1100px) {
+  .sm-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sm-run {
+    position: static;
+  }
+}

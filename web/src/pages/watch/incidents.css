@@ -1,0 +1,94 @@
+/* Incidents page. Classes prefixed in-. Tokens only. Row grid and chips come from the shared .tbl and Pill. */
+.in-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.in-card {
+  overflow: hidden;
+  scroll-margin-top: 16px;
+}
+.in-head {
+  padding: 26px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  border-bottom: 1px solid var(--line-soft);
+}
+.in-head-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.in-chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.in-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.in-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.in-nums {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px 28px;
+  text-align: right;
+}
+.in-num {
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.in-num-look {
+  color: var(--look-ink);
+}
+.in-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.in-name {
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.in-act {
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  text-align: right;
+}
+.in-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--neutral-soft);
+  color: var(--neutral-ink);
+  font-size: 14px;
+}
+.in-note > span {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .in-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .in-nums {
+    text-align: left;
+    justify-content: start;
+  }
+}

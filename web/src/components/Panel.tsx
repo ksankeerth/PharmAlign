@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import type { Tone } from "./StatusPill";
 
-export function Panel({ title, actions, children, footer, padded = true, id, tour }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; footer?: ReactNode; padded?: boolean; id?: string; tour?: string }) {
+export function Panel({ title, actions, children, footer, padded = true, id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; footer?: ReactNode; padded?: boolean; id?: string }) {
   return (
-    <section className="panel" data-tour={tour} aria-labelledby={title && id ? `${id}-title` : undefined} id={id}>
+    <section className="panel" aria-labelledby={title && id ? `${id}-title` : undefined} id={id}>
       {title || actions ? (
         <div className="panel-head">
           {title ? <h2 id={id ? `${id}-title` : undefined}>{title}</h2> : <span />}
@@ -37,7 +37,6 @@ export function Callout({ tone = "neutral", title, children, icon }: { tone?: To
 export function SyntheticTag({ label = "Synthetic" }: { label?: string }) {
   return (
     <span className="synthetic-tag" title="Synthetic data for the demo. No real company, product or person.">
-      <Icon name="beaker" size={11} />
       {label}
     </span>
   );

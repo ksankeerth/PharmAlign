@@ -1,0 +1,108 @@
+/* Case reconstruction (index and detail). Classes prefixed rc-. Tokens only. */
+.rc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.rc-page > .page-header {
+  margin-bottom: 0;
+}
+.rc-search {
+  width: 300px;
+  max-width: 100%;
+}
+.rc-pad {
+  padding: 24px;
+}
+.rc-card {
+  overflow: hidden;
+}
+.rc-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rc-name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.rc-code {
+  font-size: 12px;
+}
+.rc-skel {
+  height: 63px;
+}
+.rc-empty {
+  padding: 24px;
+}
+.rc-stats {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.rc-stats .stat {
+  padding: 18px 20px;
+}
+.rc-stats .stat-value {
+  font-size: 32px;
+}
+.rc-details {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.rc-details > summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  list-style: none;
+}
+.rc-details > summary::-webkit-details-marker {
+  display: none;
+}
+.rc-details > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3);
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+  flex: none;
+}
+.rc-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.rc-details-body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rc-details pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  background: var(--sunken);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+}
+.rc-hash {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.rc-gate-allowed {
+  color: var(--pass-ink);
+}
+.rc-gate-refused {
+  color: var(--held-ink);
+  font-weight: 600;
+}

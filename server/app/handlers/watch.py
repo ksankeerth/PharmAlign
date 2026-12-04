@@ -39,9 +39,17 @@ def summary_of(n: m.NoticeDetail, count: int) -> m.NoticeSummary:
     )
 
 
+def named(s: m.WatchSource) -> m.WatchSource:
+    """A source with no name of its own is called by its regulator and topic."""
+    if s.name:
+        return s
+    return s.model_copy(update={"name": f"{s.regulator} · {s.topic}" if s.topic else s.regulator})
+
+
 @op("GET", "/api/v1/watch/sources")
 async def list_sources(req, ctx):
-    return await SOURCES.page(ctx, req.query)
+    page = await SOURCES.page(ctx, req.query)
+    return {**page, "items": [named(s) for s in page["items"]]}
 
 
 @op("POST", "/api/v1/watch/sources")
@@ -49,7 +57,7 @@ async def add_source(req, ctx):
     s = m.WatchSource(**req.body.model_dump(), id=ctx.id("src"), health="unchecked", last_success_at=None, last_error=None, items_last_30_days=0)
     SOURCES.add(ctx, s)
     ctx.audit("watch_source_added", "watch_source", s.id, after=s)
-    return s
+    return named(s)
 
 
 @op("POST", "/api/v1/watch/sources/{source_id}/fetch")
@@ -74,7 +82,17 @@ async def list_notices(req, ctx):
     found = [summary_of(n, counts.get(n.id, 0)) for n in every]
     found = [n for n in found if (q.unmatched is None or n.unmatched == q.unmatched) and (not q.severity or n.severity == q.severity)]
     found.sort(key=lambda n: n.fetched_at, reverse=True)
-    return paginate(found, q)
+    by_notice: dict[str, list[m.WatchMatch]] = {}
+    for match in await MATCHES.list(ctx):
+        by_notice.setdefault(match.notice_id, []).append(match)
+    return paginate([_with_review(n, by_notice.get(n.id, [])) for n in found], q)
+
+
+def _with_review(n: m.NoticeSummary, matches: list[m.WatchMatch]) -> m.NoticeSummary:
+    statuses = [x.status for x in matches]
+    state = ("review" if "open" in statuses else "rereview_opened" if "rereview_opened" in statuses
+             else "dismissed" if statuses else "no_match")
+    return n.model_copy(update={"review_state": state, "open_matches": statuses.count("open")})
 
 
 @op("GET", "/api/v1/watch/notices/{notice_id}")
@@ -82,13 +100,44 @@ async def get_notice(req, ctx):
     n = await NOTICES.require(ctx, req.path.notice_id, "Notice")
     count = (await summaries(ctx, [n])).get(n.id, 0)
     matches = await MATCHES.list(ctx, ROW["watch_match"].notice_id == n.id)
-    return m.NoticeDetail(**{**n.model_dump(), **summary_of(n, count).model_dump(), "matches": matches})
+    return m.NoticeDetail(**{**n.model_dump(), **summary_of(n, count).model_dump(), "matches": await described(ctx, matches)})
 
 
 @op("GET", "/api/v1/watch/matches")
 async def list_matches(req, ctx):
     row = ROW["watch_match"]
-    return await MATCHES.page(ctx, req.query, *([row.status == req.query.status] if req.query.status else []))
+    page = await MATCHES.page(ctx, req.query, *([row.status == req.query.status] if req.query.status else []))
+    return {**page, "items": await described(ctx, page["items"])}
+
+
+SITE_PREFIX = "manufacturing site:"
+
+
+async def described(ctx: Ctx, matches: list[m.WatchMatch]) -> list[m.WatchMatch]:
+    """Names what each match points at: the medicine, the site, and the foreign approval it relies on."""
+    medicines: dict[str, m.Medicine | None] = {}
+
+    async def medicine(medicine_id: str) -> str | None:
+        if medicine_id not in medicines:
+            medicines[medicine_id] = await STORES["medicine"].get(ctx, medicine_id)
+        med = medicines[medicine_id]
+        return " ".join(x for x in (med.name, med.strength, med.form) if x) if med else None
+
+    rb = ROW["reliance_basis"]
+    out = []
+    for x in matches:
+        site = next((b[len(SITE_PREFIX):].strip() for b in x.match_basis if b.lower().startswith(SITE_PREFIX)), None)
+        label, relied = None, None
+        if x.target_type in ("case", "licence") and x.target_id:
+            target = await (CASES if x.target_type == "case" else LICENCES).get(ctx, x.target_id)
+            label = await medicine(target.medicine_id) if target else None
+            basis = next(iter(await RELIANCE.list(ctx, rb.target_type == x.target_type, rb.target_id == x.target_id)), None)
+            if basis:
+                relied = m.ReliedOn(regulator=basis.regulator, approval_ref=basis.approval_ref, approved_on=basis.approved_on, verified=basis.verified)
+        elif x.target_type == "site":
+            label = site or x.target_id
+        out.append(x.model_copy(update={"target_label": label, "site": site, "relied_on": relied}))
+    return out
 
 
 async def _recheck_foreign_status(ctx: Ctx, case_id: str, why: str) -> None:
@@ -177,10 +226,17 @@ async def coverage(req, ctx):
     row = ROW["reliance_basis"]
     linked = {b.target_id for b in await RELIANCE.list(ctx, row.target_type == "licence")}
     sources = await SOURCES.list(ctx)
+    unlinked = [l for l in licences if l.id not in linked]
+    down = [named(s) for s in sources if s.health in UNREADABLE_SOURCE]
+    medicines = {x.id: x for x in await STORES["medicine"].list(ctx)}
+    def medicine(i):
+        med = medicines.get(i)
+        return " ".join(x for x in (med.name, med.strength, med.form) if x) if med else None
     return m.WatchCoverage(
-        licences_total=len(licences), licences_with_reliance_link=sum(1 for l in licences if l.id in linked),
-        licences_without_link=[l.id for l in licences if l.id not in linked], sources_total=len(sources),
-        unhealthy_sources=[s.id for s in sources if s.health in UNREADABLE_SOURCE],
+        licences_total=len(licences), licences_with_reliance_link=len(licences) - len(unlinked),
+        licences_without_link=[l.id for l in unlinked], sources_total=len(sources), unhealthy_sources=[s.id for s in down],
+        unlinked_licences=[m.UnlinkedLicence(id=l.id, medicine=medicine(l.medicine_id), gov_ref=l.gov_ref, gov_status=l.gov_status, valid_to=l.valid_to) for l in unlinked],
+        sources_not_delivering=[m.UnhealthySource(id=s.id, regulator=s.regulator, name=s.name, health=s.health, message=s.last_error) for s in down],
     )
 
 

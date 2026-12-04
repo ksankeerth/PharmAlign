@@ -115,7 +115,9 @@ async def compare_simulations(req, ctx):
         m.ComparisonRow(aspect="Outcome", governed=(on.outcome or "No outcome")[:500], ungoverned=(off.outcome or "No outcome")[:500]),
         m.ComparisonRow(aspect="Expected outcome met", governed="Yes" if on.expected_met else "No", ungoverned="Yes" if off.expected_met else "No"),
     ]
-    return m.SimulationComparison(scenario_id=on.scenario_id, governed_simulation_id=on.id, ungoverned_simulation_id=off.id, rows=rows)
+    verdict = m.ComparisonVerdict(question="Did the run end the way the scenario expects?",
+                                  governed="Yes" if on.expected_met else "No", ungoverned="Yes" if off.expected_met else "No")
+    return m.SimulationComparison(scenario_id=on.scenario_id, governed_simulation_id=on.id, ungoverned_simulation_id=off.id, rows=rows, verdict=verdict)
 
 
 @task(FINISH)

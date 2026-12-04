@@ -323,3 +323,19 @@ async def test_a_chat_on_an_unknown_case_is_not_found(knowledge_chat):
     async with knowledge_chat() as (client, _):
         r = await client.post("/api/v1/assistant/sessions", json={"case_id": "CASE-9999"}, headers=headers("p-alex"))
         assert r.status_code == 404
+
+
+async def test_a_cited_law_carries_its_in_force_dates_and_what_replaced_it(knowledge_chat):
+    async with knowledge_chat() as (client, made):
+        cited = (await client.get("/api/v1/documents/E-S25", headers=headers("p-sam"))).json()
+        replacement = (await client.get("/api/v1/documents/A-01", headers=headers("p-sam"))).json()
+        version = cited["latest_version_id"]
+        adoption = {"adopted": True, "legal_status": "in_force", "authority_level": 2, "in_force_from": "2019-03-01",
+                    "in_force_until": "2025-01-01", "replaced_by_version_id": replacement["latest_version_id"]}
+        put = await client.put(f"/api/v1/workspaces/ws-ae/adoptions/{version}", json=adoption, headers=headers("p-sam"))
+        assert put.status_code == 200, put.text
+        _, events = await ask(client, made.json()["id"], STABILITY)
+        message = next(e for e in events if e["type"] == "message")
+        law = next(c for c in message["citations"] if c["document_id"] == "E-S25")
+        assert (law["in_force_from"], law["in_force_until"]) == ("2019-03-01", "2025-01-01")
+        assert law["replaced_by_title"] == replacement["title"]

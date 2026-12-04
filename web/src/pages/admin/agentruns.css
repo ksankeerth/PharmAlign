@@ -1,0 +1,97 @@
+/* Agent runs. Classes prefixed ar-. Tokens only. */
+.ar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.ar-pad {
+  padding: 24px;
+}
+.ar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ar-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--neutral-line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-3);
+  min-width: 0;
+  transition: border-color var(--d-fast) var(--ease);
+}
+.ar-filter:hover {
+  border-color: var(--line-strong);
+}
+.ar-filter:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ar-filter select {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink);
+  height: 34px;
+  max-width: 190px;
+  cursor: pointer;
+}
+.ar-table {
+  overflow: hidden;
+}
+.ar-table .tbl-head,
+.ar-table .tbl-row {
+  column-gap: 16px;
+}
+.ar-skel {
+  height: 62px;
+}
+.ar-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ar-agent {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.ar-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ar-dim {
+  color: var(--ink-3);
+}
+.ar-num {
+  font-variant-numeric: tabular-nums;
+}
+.ar-right {
+  text-align: right;
+}
+.ar-empty {
+  padding: 24px;
+}
+.ar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ar-section h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+}
+.ar-meaning {
+  font-size: 13px;
+  color: var(--ink-2);
+}

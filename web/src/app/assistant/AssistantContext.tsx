@@ -10,6 +10,8 @@ export interface Turn {
   message: string;
   events: AssistantEvent[];
   done: boolean;
+  /** When the question was sent (ms), for the elapsed-time clock on a slow answer. */
+  startedAt?: number;
   error?: unknown;
 }
 

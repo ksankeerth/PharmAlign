@@ -1,14 +1,15 @@
 // Watch sources: health of each foreign regulator source. A source that stops reporting
 // is prominent, because silence is not safety.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "../../api";
 import type { WatchSource } from "../../api/types";
-import { Button, Callout, ConfirmModal, EmptyState, ErrorState, Field, FillFromJson, PageHeader, Panel, Select, Table, TextInput, useToast } from "../../components";
+import { Button, Callout, ConfirmModal, EmptyState, ErrorState, Field, FillFromJson, Icon, PageHeader, Select, Skeleton, TextInput, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
 import { pickFields, type FieldMap } from "../../lib/fillJson";
 import { formatDateTime, formatRelative } from "../../lib/format";
 import { humanize } from "../../lib/labels";
-import { HEALTH_LABEL, HealthPill, Metric } from "./shared";
+import { HEALTH_LABEL, HealthPill } from "./shared";
+import "./sources.css";
 
 const UNHEALTHY = new Set(["failing", "zero_yield", "layout_changed"]);
 const WHAT: Record<string, string> = {
@@ -21,91 +22,112 @@ function every(min: number): string {
   return min % 60 === 0 ? `${min / 60} h` : `${min} min`;
 }
 
+const KIND_LABEL: Record<WatchSource["kind"], string> = { web_page: "Web page", feed: "Feed", staged: "Staged feed for the simulation", manual: "A person checks this" };
+const COLS = "minmax(0, 1fr) 140px 110px 100px 70px 140px";
+
 export default function WatchSourcesPage() {
   const { data, error, loading, reload } = useApi(() => api.listWatchSources({ limit: 100 }), []);
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [add, setAdd] = useState(false);
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data]);
   const bad = items.filter((s) => UNHEALTHY.has(s.health));
+  // Worst first: not working, then not checked yet, then the rest.
+  const sorted = useMemo(() => [...items].sort((a, b) => rank(a) - rank(b) || a.regulator.localeCompare(b.regulator)), [items]);
   const fetchNow = async (s: WatchSource) => {
     setBusy(s.id);
     try {
       const r = await api.fetchWatchSource(s.id);
       if (UNHEALTHY.has(r.health)) toast.warning(`${s.regulator}: still ${HEALTH_LABEL[r.health].toLowerCase()}. No new notices could be read.`);
       else toast.success(`${s.regulator}: ${r.new_notices} new notice${r.new_notices === 1 ? "" : "s"}, ${r.new_revisions} new revision${r.new_revisions === 1 ? "" : "s"}.`);
+      reload();
     } catch {
       toast.error("The fetch could not run.");
     } finally {
       setBusy(null);
     }
   };
+  const dash = "–";
 
-  if (error) return <ErrorState error={error} onRetry={reload} />;
   return (
-    <div className="stack">
+    <div className="ws-page">
       <PageHeader title="Watch sources" subtitle="Where foreign regulator notices come from. Reviews depend on these staying readable." actions={<Button icon="plus" onClick={() => setAdd(true)}>Add a source</Button>} />
 
       {bad.length ? (
-        <div className="adm-silence" style={{ borderRadius: "var(--r-lg)" }} role="alert">
-          <Callout tone="held" icon="alert-triangle" title={`${bad.length} source${bad.length === 1 ? " is" : "s are"} not working. Silence is not safety.`}>
-            A source that reports nothing is not the same as a regulator with nothing to say. Until each source below is fixed, reviews cannot rely on it to warn them.
-            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+        <section className="card ws-silence" role="alert">
+          <span className="ic"><Icon name="alert-triangle" size={19} /></span>
+          <div className="ws-silence-body">
+            <span className="ws-silence-title">{bad.length} source{bad.length === 1 ? " is" : "s are"} not working. Silence is not safety.</span>
+            <ul>
               {bad.map((s) => (
-                <li key={s.id}>
-                  <strong>{s.regulator}</strong> ({HEALTH_LABEL[s.health].toLowerCase()}): {s.last_error ?? WHAT[s.health]}
-                </li>
+                <li key={s.id}><strong>{s.regulator}</strong> ({HEALTH_LABEL[s.health].toLowerCase()}): {s.last_error ?? WHAT[s.health]}</li>
               ))}
             </ul>
-          </Callout>
-        </div>
+            <span className="sub">A source that reports nothing is not the same as a regulator with nothing to say. Until each one is fixed, reviews cannot rely on it to warn them.</span>
+          </div>
+          {bad.length === 1 ? <Button size="sm" variant="primary" icon="refresh" loading={busy === bad[0].id} onClick={() => void fetchNow(bad[0])}>Fetch now</Button> : <span />}
+        </section>
       ) : data ? (
         <Callout tone="pass" title="Every automatic source is healthy">Manual sources still depend on a person checking them.</Callout>
       ) : null}
 
-      <div className="adm-metrics">
-        <Metric label="Sources" value={data ? items.length : "..."} />
-        <Metric label="Healthy" value={items.filter((s) => s.health === "healthy").length} tone="pass" />
-        <Metric label="Need attention" value={bad.length} tone={bad.length ? "held" : "pass"} />
-        <Metric label="Manual" value={items.filter((s) => s.health === "manual").length} note="A person checks these" />
-        <Metric label="Notices, 30 days" value={items.reduce((n, s) => n + (s.items_last_30_days ?? 0), 0)} />
+      <div className="card stats" role="group" aria-label="Sources">
+        <div className="stat"><span className="stat-value">{data ? items.length : dash}</span><span className="stat-label">Sources</span></div>
+        <div className="stat"><span className="stat-value" style={{ color: "var(--pass)" }}>{data ? items.filter((s) => s.health === "healthy").length : dash}</span><span className="stat-label">Healthy</span></div>
+        <div className="stat"><span className="stat-value" style={{ color: bad.length ? "var(--held)" : "var(--pass)" }}>{data ? bad.length : dash}</span><span className="stat-label">Need attention</span></div>
+        <div className="stat"><span className="stat-value">{data ? items.filter((s) => s.health === "manual").length : dash}</span><span className="stat-label" title="A person checks these">Manual</span></div>
+        <div className="stat"><span className="stat-value">{data ? items.reduce((n, s) => n + (s.items_last_30_days ?? 0), 0) : dash}</span><span className="stat-label">Notices, 30 days</span></div>
       </div>
 
-      <Panel title="Sources" padded={false} tour="watch-sources">
-        <Table
-          rows={data ? items : undefined}
-          loading={loading}
-          rowKey={(s) => s.id}
-          caption="Watch sources"
-          initialSort={{ key: "health", dir: "desc" }}
-          empty={<EmptyState title="No sources" icon="radar" />}
-          columns={[
-            {
-              key: "reg",
-              header: "Regulator and source",
-              sort: (s) => s.regulator,
-              render: (s) => (
-                <div style={UNHEALTHY.has(s.health) ? { borderLeft: "3px solid var(--held)", paddingLeft: 10 } : undefined}>
-                  <div className="strong">{s.regulator}</div>
-                  <div className="xsmall muted">{humanize(s.kind)}{s.url ? ` · ${s.url.replace(/^https?:\/\//, "")}` : ""}</div>
-                  {s.notes ? <div className="xsmall muted">{s.notes}</div> : null}
-                </div>
-              ),
-            },
-            { key: "health", header: "Health", sort: (s) => (UNHEALTHY.has(s.health) ? 0 : s.health === "unchecked" ? 1 : 2), render: (s) => <HealthPill health={s.health} /> },
-            { key: "last", header: "Last success", sort: (s) => s.last_success_at ?? "", render: (s) => (s.last_success_at ? <span className="small" title={formatDateTime(s.last_success_at)}>{formatRelative(s.last_success_at)}</span> : <span className="small muted">Never</span>) },
-            { key: "err", header: "Message", hideBelow: 900, render: (s) => (s.last_error ? <span className="small" style={{ color: "var(--held-ink)" }}>{s.last_error}</span> : <span className="muted small">None</span>) },
-            { key: "every", header: "Checked every", hideBelow: 1100, align: "right", render: (s) => <span className="num small">{s.kind === "manual" ? "By hand" : every(s.check_every_minutes)}</span> },
-            { key: "floor", header: "Lowest severity", hideBelow: 1100, render: (s) => (s.severity_floor ? <span className="small">{humanize(s.severity_floor)}</span> : <span className="muted small">Set by the pack</span>) },
-            { key: "n", header: "Notices, 30 days", hideBelow: 1100, align: "right", sort: (s) => s.items_last_30_days ?? 0, render: (s) => <span className="num small">{s.items_last_30_days ?? 0}</span> },
-            { key: "act", header: <span className="visually-hidden">Action</span>, align: "right", render: (s) => <Button size="sm" icon="refresh" loading={busy === s.id} onClick={() => void fetchNow(s)}>Fetch now</Button> },
-          ]}
-        />
-      </Panel>
+      {error ? (
+        <div className="card ws-pad"><ErrorState error={error} onRetry={reload} /></div>
+      ) : (
+        <section className="card ws-table" aria-label="Watch sources" data-tour="watch-sources">
+          <div className="tbl" role="table" aria-label="Watch sources" style={{ ["--tbl-cols" as string]: COLS }}>
+            <div className="tbl-head" role="row">
+              <span role="columnheader">Source</span>
+              <span role="columnheader">Health</span>
+              <span role="columnheader">Last success</span>
+              <span role="columnheader">Checked</span>
+              <span role="columnheader">Notices</span>
+              <span role="columnheader"><span className="visually-hidden">Action</span></span>
+            </div>
+            {loading || !data ? (
+              Array.from({ length: 4 }, (_, i) => <div key={i} className="tbl-row ws-skel"><Skeleton height={14} /></div>)
+            ) : sorted.length === 0 ? (
+              <div className="ws-empty"><EmptyState title="No sources" icon="radar">Add one so reviews can see foreign regulator notices.</EmptyState></div>
+            ) : (
+              sorted.map((s) => {
+                const unhealthy = UNHEALTHY.has(s.health);
+                // TODO(api): WatchSource has no display name or topic ("Reference Agency A · notices"); the regulator field is shown as the name — see docs/implementation/BACKEND_GAPS.md
+                const detail = unhealthy
+                  ? (s.last_error ?? WHAT[s.health])
+                  : [s.notes ?? KIND_LABEL[s.kind], s.severity_floor ? `Lowest severity ${humanize(s.severity_floor).toLowerCase()}` : null].filter(Boolean).join(" · ");
+                const hint = [s.url, s.notes].filter(Boolean).join(" · ") || undefined;
+                return (
+                  <div className="tbl-row hov" role="row" key={s.id}>
+                    <span className="ws-cell" role="cell">
+                      <span className="truncate ws-name" title={s.regulator}>{s.regulator}</span>
+                      <span className={`truncate sub${unhealthy ? " ws-err" : ""}`} title={[detail, hint].filter(Boolean).join(" · ")}>{detail}</span>
+                    </span>
+                    <span role="cell"><HealthPill health={s.health} /></span>
+                    <span role="cell" className="truncate">{s.last_success_at ? <span className="sub" title={formatDateTime(s.last_success_at)}>{formatRelative(s.last_success_at)}</span> : <span className="sub">{s.kind === "manual" ? dash : "Never"}</span>}</span>
+                    <span role="cell" className="truncate sub">{s.kind === "manual" ? "By hand" : `Every ${every(s.check_every_minutes)}`}</span>
+                    <span role="cell" className="ws-num">{s.items_last_30_days ?? 0}</span>
+                    <span role="cell" className="ws-actions"><Button size="sm" icon="refresh" loading={busy === s.id} onClick={() => void fetchNow(s)}>Fetch now</Button></span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
       <AddSource open={add} onClose={() => setAdd(false)} />
     </div>
   );
 }
+
+const rank = (s: WatchSource) => (UNHEALTHY.has(s.health) ? 0 : s.health === "unchecked" ? 1 : 2);
 
 const SOURCE_FIELDS: FieldMap = { regulator: "string", kind: "string", url: "string", check_every_minutes: "number", severity_floor: "string", notes: "string" };
 const SOURCE_KINDS: WatchSource["kind"][] = ["web_page", "feed", "manual", "staged"];

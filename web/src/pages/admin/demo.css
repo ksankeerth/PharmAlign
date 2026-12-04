@@ -1,0 +1,81 @@
+/* Demo. Classes prefixed dm-. Tokens only. */
+.dm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.dm-data {
+  padding: 24px 26px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+}
+.dm-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.dm-value {
+  font-weight: 600;
+  font-size: 15px;
+}
+.dm-people {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dm-people-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.dm-people-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dm-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.dm-person {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+.dm-av {
+  width: 40px;
+  height: 40px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dm-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dm-name {
+  font-weight: 600;
+}
+.dm-empty {
+  padding: 24px;
+}
+@media (max-width: 1100px) {
+  .dm-data {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

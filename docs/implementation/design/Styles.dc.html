@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PharmAlign · Style guide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F7F4}
+*{box-sizing:border-box}
+.pa{font-family:'Inter',system-ui,sans-serif;color:#10201C;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+.ar{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+.card{background:#FFFFFF;border:1px solid #E7E6E1;border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font:inherit;font-size:14px;font-weight:500;white-space:nowrap}
+.btn-primary{background:#0B6B5C;color:#FFFFFF;border:1px solid #0B6B5C}
+.btn-ghost{background:#FFFFFF;color:#10201C;border:1px solid #E1E0DA}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+</style>
+</helmet>
+<div class="pa" style="min-height:100vh;background:#F7F7F4;padding:56px 64px;display:flex;flex-direction:column;gap:44px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
+    <h1 class="serif" style="margin:0;font-size:56px;line-height:1">Quiet clinical.</h1>
+    <p style="margin:0;max-width:460px;color:#4D5A56">Light, calm, and plain-spoken. One accent colour, three signal colours, generous space. Motion only for transitions.</p>
+  </div>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <span class="lbl">Colour</span>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+      <sc-for list="{{colors}}" as="c" hint-placeholder-count="8">
+        <div class="card" style="overflow:hidden">
+          <div style="height:84px;background:{{c.hex}};border-bottom:1px solid #EFEEE9"></div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column">
+            <span style="font-size:13.5px;font-weight:600">{{c.name}}</span>
+            <span class="mono" style="color:#6B7672">{{c.hex}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display:flex;flex-wrap:wrap;gap:24px">
+    <section class="card" style="flex:2 1 520px;padding:28px;display:flex;flex-direction:column;gap:18px">
+      <span class="lbl">Type</span>
+      <div style="display:flex;align-items:baseline;gap:20px;border-bottom:1px solid #EFEEE9;padding-bottom:14px"><span class="mono" style="width:120px;color:#6B7672">Serif 52</span><span class="serif" style="font-size:52px;line-height:1">Page titles</span></div>
+      <div style="display:flex;align-items:baseline;gap:20px;border-bottom:1px solid #EFEEE9;padding-bottom:14px"><span class="mono" style="width:120px;color:#6B7672">Serif 34</span><span class="serif" style="font-size:34px;line-height:1.1">Recommendations and big numbers</span></div>
+      <div style="display:flex;align-items:baseline;gap:20px;border-bottom:1px solid #EFEEE9;padding-bottom:14px"><span class="mono" style="width:120px;color:#6B7672">Inter 16 / 600</span><span style="font-size:16px;font-weight:600">Section headings</span></div>
+      <div style="display:flex;align-items:baseline;gap:20px;border-bottom:1px solid #EFEEE9;padding-bottom:14px"><span class="mono" style="width:120px;color:#6B7672">Inter 15</span><span style="font-size:15px">Body text, in short plain sentences.</span></div>
+      <div style="display:flex;align-items:baseline;gap:20px;border-bottom:1px solid #EFEEE9;padding-bottom:14px"><span class="mono" style="width:120px;color:#6B7672">Mono 12</span><span class="mono" style="font-size:13px">CASE-1042 · LEGAL-01</span></div>
+      <div style="display:flex;align-items:baseline;gap:20px"><span class="mono" style="width:120px;color:#6B7672">Plex Arabic</span><span class="ar" dir="rtl" lang="ar" style="font-size:22px">النشرة العربية</span></div>
+    </section>
+
+    <section class="card" style="flex:1 1 340px;padding:28px;display:flex;flex-direction:column;gap:20px">
+      <span class="lbl">Controls</span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="btn btn-primary">Primary action</span><span class="btn btn-ghost">Secondary</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="chip" style="background:#EAF3F0;color:#0A5A4D"><span class="dot" style="background:#0B6B5C"></span>In review</span>
+        <span class="chip" style="background:#FCEBE9;color:#8E1F18"><span class="dot" style="background:#B3261E"></span>Held</span>
+        <span class="chip" style="background:#FBF1E4;color:#7A4506"><span class="dot" style="background:#C77A0E"></span>Needs a look</span>
+        <span class="chip" style="background:#E9F5EE;color:#175E3A"><span class="dot" style="background:#1E7A4C"></span>Passed</span>
+        <span class="chip" style="background:#F4F4F0;color:#4D5A56"><span class="dot" style="background:#9AA39F"></span>Running</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:#4D5A56">
+        <span>Cards: 16 px radius, 1 px hairline, no heavy shadows.</span>
+        <span>Buttons: 44 px tall. One primary per screen.</span>
+        <span>Codes like LEGAL-01 are small and grey. The plain sentence leads.</span>
+        <span>Motion: colour and shadow fades, 0.2 s. Nothing bounces.</span>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colors: [
+        { name: 'Paper', hex: '#F7F7F4' }, { name: 'Surface', hex: '#FFFFFF' }, { name: 'Ink', hex: '#10201C' },
+        { name: 'Brand', hex: '#0B6B5C' }, { name: 'Brand soft', hex: '#EAF3F0' }, { name: 'Attention', hex: '#C77A0E' },
+        { name: 'Risk', hex: '#B3261E' }, { name: 'Passed', hex: '#1E7A4C' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -150,9 +150,14 @@ async def _basis(rt: Runtime, actor: Actor, chat: Chat, trace_ids: list[str]) ->
 
 
 LABELS = {
-    "knowledge": """SELECT ch.id AS anchor, dv.id AS version_id, dv.document_id, d.doc ->> 'title' AS title, i.legal_status, ch.article, ch.page
+    "knowledge": """SELECT ch.id AS anchor, dv.id AS version_id, dv.document_id, d.doc ->> 'title' AS title, i.legal_status, ch.article, ch.page,
+                           coalesce(a.doc ->> 'in_force_from', dv.doc ->> 'effective_on') AS in_force_from, a.doc ->> 'in_force_until' AS in_force_until,
+                           rd.doc ->> 'title' AS replaced_by_title
                     FROM chunk ch JOIN document_version dv ON dv.id = ch.document_version_id JOIN document d ON d.id = dv.document_id
                     JOIN kb_snapshot_item i ON i.document_version_id = dv.id AND i.snapshot_id = :snapshot AND i.tenant_id = :tenant
+                    LEFT JOIN tenant_document_adoption a ON a.document_version_id = dv.id AND a.tenant_id = :tenant
+                    LEFT JOIN document_version rv ON rv.id = a.doc ->> 'replaced_by_version_id'
+                    LEFT JOIN document rd ON rd.id = rv.document_id
                     WHERE ch.id = ANY(:anchors)""",
     "notice": """SELECT r.text_anchor AS anchor, n.id || chr(58) || 'r' || r.revision AS version_id, n.id AS document_id,
                         coalesce(n.doc ->> 'title', n.reference, n.id) AS title, NULL AS legal_status, NULL AS article, NULL AS page
@@ -202,7 +207,8 @@ async def check_citations_of(ctx: Ctx, chat: Chat, evidence: list[Evidence], que
     citations = [
         {"anchor": e.anchor, "quote": e.quote, "source": labels[e.anchor]["source"], "title": labels[e.anchor]["title"],
          "document_id": labels[e.anchor]["document_id"], "document_version_id": labels[e.anchor]["version_id"],
-         "legal_status": labels[e.anchor]["legal_status"], "article": labels[e.anchor]["article"], "page": labels[e.anchor]["page"]}
+         "legal_status": labels[e.anchor]["legal_status"], "article": labels[e.anchor]["article"], "page": labels[e.anchor]["page"],
+         **{k: labels[e.anchor][k] for k in ("in_force_from", "in_force_until", "replaced_by_title") if labels[e.anchor].get(k)}}
         for e in kept if e.anchor in labels
     ]
     return citations, len(evidence) - len(citations)

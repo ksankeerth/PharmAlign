@@ -3,59 +3,71 @@
    held and error only. Light by default; dark follows the system unless the person
    picks a theme (data-theme on <html>). */
 :root {
-  --bg: #f3f5f7;
+  /* Quiet clinical: warm paper, one deep teal accent, three signal colours. */
+  --bg: #f7f7f4;
   --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --sunken: #eceff3;
-  --line: #dfe3e8;
-  --line-strong: #c9d0d8;
-  --ink: #141a21;
-  --ink-2: #47525e;
-  --ink-3: #5f6b78;
+  --surface-2: #fbfaf7;
+  --sunken: #f4f4f0;
+  --line: #e7e6e1;
+  --line-soft: #efeee9;
+  --line-strong: #d6d5cf;
+  --ink: #10201c;
+  --ink-2: #4d5a56;
+  --ink-3: #6b7672;
+  --ink-4: #9aa39f;
   --ink-inverse: #ffffff;
 
-  --accent: #0b5f58;
-  --accent-hover: #084d47;
+  --accent: #0b6b5c;
+  --accent-hover: #08544a;
   --on-accent: #ffffff;
-  --accent-soft: #e2f0ee;
-  --accent-line: #b5d8d3;
-  --accent-ink: #094a44;
-  --focus: #0b6e66;
+  --accent-soft: #eaf3f0;
+  --accent-line: #b9d8d0;
+  --accent-ink: #0a5a4d;
+  --focus: #0b6b5c;
 
-  --pass: #1d7547;
-  --pass-soft: #e5f3eb;
-  --pass-line: #bcdcc9;
-  --pass-ink: #165a37;
-  --look: #9a5b0c;
-  --look-soft: #fbf0df;
-  --look-line: #ecd2a3;
-  --look-ink: #774507;
-  --held: #b02a2a;
-  --held-soft: #fbe9e9;
-  --held-line: #edc2c2;
-  --held-ink: #8a1e1e;
+  --pass: #1e7a4c;
+  --pass-soft: #e9f5ee;
+  --pass-line: #bfdcca;
+  --pass-ink: #175e3a;
+  --look: #c77a0e;
+  --look-soft: #fbf1e4;
+  --look-line: #eed3a8;
+  --look-ink: #7a4506;
+  --held: #b3261e;
+  --held-soft: #fcebe9;
+  --held-line: #efc4bf;
+  --held-ink: #8e1f18;
   --error: #5d4aa6;
   --error-soft: #eeebf8;
   --error-line: #d2cbee;
   --error-ink: #46378a;
-  --neutral-soft: #eef1f4;
-  --neutral-line: #d5dbe2;
-  --neutral-ink: #4a5561;
+  --neutral-soft: #f4f4f0;
+  --neutral-line: #e1e0da;
+  --neutral-ink: #4d5a56;
+  /* The passage the AI used, highlighted inside a quote. */
+  --highlight: #fff0b3;
 
-  --hover: rgba(20, 26, 33, 0.045);
-  --active: rgba(20, 26, 33, 0.08);
-  --overlay: rgba(14, 19, 25, 0.48);
-  --shadow-sm: 0 1px 2px rgba(20, 26, 33, 0.06);
-  --shadow-pop: 0 8px 28px rgba(20, 26, 33, 0.14), 0 1px 3px rgba(20, 26, 33, 0.08);
+  --hover: #eeeee9;
+  --row-hover: #fafaf7;
+  --active: rgba(16, 32, 28, 0.08);
+  --overlay: rgba(16, 32, 28, 0.36);
+  --shadow-sm: 0 1px 2px rgba(16, 32, 28, 0.06);
+  --shadow-on: 0 1px 2px rgba(16, 32, 28, 0.06), 0 0 0 1px var(--line);
+  --shadow-pop: 0 12px 32px rgba(16, 32, 28, 0.12), 0 1px 3px rgba(16, 32, 28, 0.06);
 
-  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --fs-xs: 11.5px;
-  --fs-sm: 12.5px;
-  --fs-md: 14px;
+  --font-arabic: "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-md: 15px;
   --fs-lg: 16px;
   --fs-xl: 20px;
   --fs-2xl: 24px;
+  --fs-display-sm: 34px;
+  --fs-display-md: 40px;
+  --fs-display: 52px;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -64,32 +76,37 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
+  --sp-10: 40px;
 
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
+  /* Radius: cards 16, buttons and inputs 12, chips 999. */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
   --r-pill: 999px;
 
-  --topbar-h: 52px;
-  --sidenav-w: 236px;
-  --d-fast: 120ms;
-  --d-base: 180ms;
-  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --control-h: 44px;
+  --topbar-h: 64px;
+  --sidenav-w: 232px;
+  --rail-w: 320px;
+  --main-pad-x: 40px;
+  --d-fast: 200ms;
+  --d-base: 200ms;
+  --ease: ease;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e1215;
-    --surface: #151a1f;
-    --surface-2: #1a2026;
-    --sunken: #11161a;
-    --line: #262e36;
-    --line-strong: #344049;
-    --ink: #e5e9ed;
-    --ink-2: #aab4be;
-    --ink-3: #8c97a2;
-    --ink-inverse: #0e1215;
+    --bg: #0f1412;
+    --surface: #161c1a;
+    --surface-2: #1b2220;
+    --sunken: #121816;
+    --line: #27302d;
+    --line-strong: #36413d;
+    --ink: #e6ebe9;
+    --ink-2: #adb8b4;
+    --ink-3: #8e9a96;
+    --ink-inverse: #0f1412;
     --accent: #3aa99c;
     --accent-hover: #4dbcaf;
     --on-accent: #04201c;
@@ -121,21 +138,26 @@
     --overlay: rgba(0, 0, 0, 0.62);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --line-soft: #222a27;
+    --ink-4: #6f7b77;
+    --highlight: rgba(255, 220, 110, 0.22);
+    --row-hover: rgba(255, 255, 255, 0.03);
+    --shadow-on: 0 0 0 1px var(--line);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0e1215;
-  --surface: #151a1f;
-  --surface-2: #1a2026;
-  --sunken: #11161a;
-  --line: #262e36;
-  --line-strong: #344049;
-  --ink: #e5e9ed;
-  --ink-2: #aab4be;
-  --ink-3: #8c97a2;
-  --ink-inverse: #0e1215;
+  --bg: #0f1412;
+  --surface: #161c1a;
+  --surface-2: #1b2220;
+  --sunken: #121816;
+  --line: #27302d;
+  --line-strong: #36413d;
+  --ink: #e6ebe9;
+  --ink-2: #adb8b4;
+  --ink-3: #8e9a96;
+  --ink-inverse: #0f1412;
   --accent: #3aa99c;
   --accent-hover: #4dbcaf;
   --on-accent: #04201c;
@@ -167,5 +189,10 @@
   --overlay: rgba(0, 0, 0, 0.62);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --line-soft: #222a27;
+  --ink-4: #6f7b77;
+  --highlight: rgba(255, 220, 110, 0.22);
+  --row-hover: rgba(255, 255, 255, 0.03);
+  --shadow-on: 0 0 0 1px var(--line);
   color-scheme: dark;
 }

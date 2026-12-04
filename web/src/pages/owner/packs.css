@@ -1,0 +1,94 @@
+/* Packs and versions. Classes prefixed pk-. Tokens only. */
+.pk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.pk-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pk-active .stat-value {
+  color: var(--accent);
+}
+.pk-draft .stat-value {
+  color: var(--look-ink);
+}
+.pk-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.pk-note svg {
+  flex: none;
+}
+.pk-table {
+  overflow: hidden;
+}
+.pk-ver {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pk-ver a.serif,
+.pk-ver .serif {
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.pk-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pk-who .name {
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.pk-hash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.pk-acts {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.pk-empty {
+  padding: 24px;
+}
+.pk-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pk-radio {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.pk-radio small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.pk-legend {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+@media (max-width: 900px) {
+  .pk-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

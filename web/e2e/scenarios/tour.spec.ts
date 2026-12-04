@@ -4,8 +4,8 @@ import { PEOPLE } from "../helpers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer" };
-const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin" };
+const officer: DemoPerson = { person_id: PEOPLE.alex, display_name: "Alex", view: "case_officer", description: null };
+const admin: DemoPerson = { person_id: PEOPLE.jordan, display_name: "Jordan", view: "platform_admin", description: null };
 const workspace = { id: "ws-ae", name: "United Arab Emirates", mode: "simulation" };
 
 async function mockApi(page: Page, start: DemoPerson) {
@@ -74,7 +74,7 @@ test("a case officer takes the tour on a first visit and can replay it", async (
   await expect(page).toHaveURL(/\/cases$/);
   await expect(page.locator(".tour-backdrop")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Case queue" })).toBeVisible();
+  await expect(page.locator('[data-tour="case-queue"]')).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Settings replays it, "Take the tour again" restarts at the first step, and Escape closes it.

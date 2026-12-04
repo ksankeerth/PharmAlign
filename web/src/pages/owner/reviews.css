@@ -1,0 +1,84 @@
+/* Document reviews page. Classes prefixed rv-. Tokens only. */
+.rv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.rv-seg {
+  max-width: 100%;
+}
+.rv-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  background: var(--look-soft);
+  color: var(--look-ink);
+}
+.rv-note > span {
+  flex: 1;
+  min-width: 0;
+}
+.rv-list {
+  overflow: hidden;
+}
+.rv-row {
+  cursor: pointer;
+}
+.rv-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.rv-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rv-title {
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.rv-sub {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.rv-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rv-flags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.rv-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.rv-empty {
+  padding: 16px;
+}
+.rv-foot {
+  margin: 0;
+}
+.rv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.rv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

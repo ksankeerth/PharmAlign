@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { api, ApiError } from "../../api";
 import type { Adoption, Document, LegalStatus } from "../../api/types";
 import { useSession } from "../../app/session";
-import { Button, Callout, Checkbox, ConfirmModal, Drawer, EmptyState, ErrorState, Field, KeyValue, PageHeader, Panel, Pill, Select, Table, type Tone, TextArea, TextInput, useToast } from "../../components";
+import { Button, Callout, Checkbox, ConfirmModal, Drawer, EmptyState, ErrorState, Field, Icon, KeyValue, PageHeader, Pill, Select, Skeleton, type Tone, TextArea, TextInput, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
 import { formatDate } from "../../lib/format";
+import "./adoptions.css";
 import { loadAll, usePersonName } from "./ownerShared";
 
 const STATUS: Record<LegalStatus, { label: string; tone: Tone; hint: string }> = {
@@ -16,6 +17,8 @@ const STATUS: Record<LegalStatus, { label: string; tone: Tone; hint: string }> =
   review_needed: { label: "Review needed", tone: "look", hint: "Status unclear. A person must decide." },
   not_applicable: { label: "Not applicable", tone: "neutral", hint: "Does not apply in this country." },
 };
+const STAT_COLOR: Record<LegalStatus, string> = { in_force: "var(--pass)", draft: "var(--look)", superseded: "var(--ink)", review_needed: "var(--held)", not_applicable: "var(--ink)" };
+const COLS = "minmax(0, 1fr) 130px 90px 110px 150px";
 const LEVELS: Record<number, string> = { 1: "1: Binding law", 2: "2: Regulation or decree", 3: "3: Authority guideline", 4: "4: Reference guideline", 5: "5: Context only" };
 
 export default function AdoptionsPage() {
@@ -31,7 +34,7 @@ export default function AdoptionsPage() {
       // A document this country has not decided on yet has no adoption, such as every document in a new country.
       const decided = new Set(adoptions.map((a) => a.document_version_id));
       for (const [versionId, doc] of byVersion) {
-        if (!decided.has(versionId)) rows.push({ a: { workspace_id: ws, document_version_id: versionId, adopted: false, legal_status: "review_needed", authority_level: 5, notes: null, decided_by: "", decided_at: "" }, doc, undecided: true });
+        if (!decided.has(versionId)) rows.push({ a: { workspace_id: ws, document_version_id: versionId, adopted: false, legal_status: "review_needed", authority_level: 5, notes: null, in_force_from: null, in_force_until: null, replaced_by_version_id: null, decided_by: "", decided_at: "" }, doc, undecided: true });
       }
       return rows;
     },
@@ -70,12 +73,13 @@ export default function AdoptionsPage() {
     return c;
   }, [data]);
   return (
-    <>
+    <div className="ad-page">
       <PageHeader
         title="Adoptions"
-        subtitle={<>How {workspace?.name ?? "this country"} treats each document: whether it applies, its legal status and its authority level. Searches for a requirement use only what is in force here.</>}
+        subtitle={<>How {workspace?.name ?? "this country"} treats each document: whether it applies, its legal status and its authority level. A search for a requirement uses only what is in force.</>}
         actions={
           <Button
+            variant="ghost"
             icon="layers"
             disabled={!ws}
             onClick={() => {
@@ -83,7 +87,7 @@ export default function AdoptionsPage() {
               setFreezeOpen(true);
             }}
           >
-            Freeze the library
+            Freeze the library…
           </Button>
         }
       />
@@ -104,53 +108,86 @@ export default function AdoptionsPage() {
         }
         onConfirm={freeze}
       />
-      <div className="ow-stack">
-        <div className="ow-tiles">
-          {(Object.keys(STATUS) as LegalStatus[]).map((s) => (
-            <button key={s} type="button" className="ow-tile" style={{ textAlign: "left", cursor: "pointer" }} aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}>
-              <div className="small">{STATUS[s].label}</div>
-              <div className="ow-count">{counts[s] ?? 0}</div>
-            </button>
-          ))}
-        </div>
-        <Panel title={`Documents${data ? ` (${rows.length} of ${data.length})` : ""}`} padded={Boolean(error)}>
-          {error ? (
-            <ErrorState error={error} onRetry={reload} />
-          ) : (
-            <>
-              <div className="ow-filter" style={{ padding: "12px 16px 0" }}>
-                <Field label="Search">{(id) => <TextInput id={id} value={text} placeholder="Title or id" onChange={(e) => setText(e.target.value)} />}</Field>
-                <Field label="Legal status">{(id) => <Select id={id} value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "", label: "Any" }, ...(Object.keys(STATUS) as LegalStatus[]).map((s) => ({ value: s, label: STATUS[s].label }))]} />}</Field>
-                <Field label="Authority level">{(id) => <Select id={id} value={level} onChange={(e) => setLevel(e.target.value)} options={[{ value: "", label: "Any" }, ...[1, 2, 3, 4, 5].map((l) => ({ value: String(l), label: LEVELS[l] }))]} />}</Field>
-                <Field label="Shelf">{(id) => <Select id={id} value={shelf} onChange={(e) => setShelf(e.target.value)} options={[{ value: "", label: "Any" }, { value: "shared", label: "Shared" }, { value: "country", label: "This country" }]} />}</Field>
-              </div>
-              <Table
-                rows={rows}
-                loading={loading}
-                rowKey={(r) => r.a.document_version_id}
-                caption="Adoptions"
-                onRowClick={(r) => setOpenKey(r.a.document_version_id)}
-                selectedKey={openKey}
-                empty={<EmptyState title="No document matches" icon="book">Clear a filter to see more.</EmptyState>}
-                columns={[
-                  { key: "doc", header: "Document", sort: (r) => r.doc?.title ?? r.a.document_version_id, render: (r) => <><div><strong>{r.doc?.id ?? r.a.document_version_id}</strong></div><div className="small">{r.doc?.title}</div></> },
-                  { key: "shelf", header: "Shelf", sort: (r) => r.doc?.shelf ?? "", render: (r) => (r.doc?.shelf === "shared" ? "Shared" : "This country"), hideBelow: 900 },
-                  { key: "status", header: "Legal status", sort: (r) => r.a.legal_status, render: (r) => (r.undecided ? <Pill tone="neutral" size="sm">Not decided</Pill> : <Pill tone={STATUS[r.a.legal_status].tone} size="sm">{STATUS[r.a.legal_status].label}</Pill>) },
-                  { key: "level", header: "Level", align: "right", sort: (r) => r.a.authority_level, render: (r) => <span title={LEVELS[r.a.authority_level]}>{r.a.authority_level}</span> },
-                  { key: "adopted", header: "Applies here", sort: (r) => (r.a.adopted ? 1 : 0), render: (r) => (r.undecided ? "" : r.a.adopted ? "Yes" : "No") },
-                  { key: "by", header: "Decided by", sort: (r) => r.a.decided_at, render: (r) => (r.undecided ? "" : <><div>{name(r.a.decided_by)}</div><div className="muted xsmall">{formatDate(r.a.decided_at)}</div></>), hideBelow: 1100 },
-                  { key: "notes", header: "Notes", render: (r) => <span className="small">{r.a.notes ?? ""}</span>, hideBelow: 1100 },
-                ]}
-                dense
-              />
-            </>
-          )}
-        </Panel>
+      <div className="card stats ad-stats" role="group" aria-label="Filter by legal status">
+        {(Object.keys(STATUS) as LegalStatus[]).map((s) => (
+          <button key={s} type="button" className="stat ad-stat" aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}>
+            <span className="stat-label">{STATUS[s].label}</span>
+            <span className="stat-value" style={{ color: STAT_COLOR[s] }}>{data ? (counts[s] ?? 0) : "…"}</span>
+          </button>
+        ))}
       </div>
+      <div className="ad-tools" role="search" aria-label="Filter documents">
+        <label className="search-field">
+          <Icon name="search" size={16} />
+          <input type="search" aria-label="Search" value={text} placeholder="Title or id" onChange={(e) => setText(e.target.value)} />
+        </label>
+        <Select aria-label="Authority level" value={level} onChange={(e) => setLevel(e.target.value)} options={[{ value: "", label: "Any authority level" }, ...[1, 2, 3, 4, 5].map((l) => ({ value: String(l), label: LEVELS[l] }))]} />
+        <Select aria-label="Shelf" value={shelf} onChange={(e) => setShelf(e.target.value)} options={[{ value: "", label: "Any shelf" }, { value: "shared", label: "Shared" }, { value: "country", label: "This country" }]} />
+      </div>
+      {error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <section className="card ad-list" aria-label={`Documents${data ? `: ${rows.length} of ${data.length}` : ""}`}>
+          <div className="tbl" role="table" aria-label="Adoptions" style={{ ["--tbl-cols" as string]: COLS }}>
+            <div className="tbl-head" role="row">
+              <span role="columnheader">Document</span>
+              <span role="columnheader">Legal status</span>
+              <span role="columnheader">Authority</span>
+              <span role="columnheader">Applies here</span>
+              <span role="columnheader">Decided by</span>
+            </div>
+            {loading || !data ? (
+              Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="tbl-row" style={{ height: 69 }}><Skeleton height={14} /></div>
+              ))
+            ) : rows.length === 0 ? (
+              <div className="ad-empty"><EmptyState title="No document matches">Clear a filter to see more.</EmptyState></div>
+            ) : (
+              rows.map((r) => {
+                const title = r.doc?.title ?? r.a.document_version_id;
+                const sub = [r.doc?.shelf === "shared" ? "Shared" : r.doc ? "This country" : null, r.a.notes].filter(Boolean).join(" · ");
+                return (
+                  <div
+                    key={r.a.document_version_id}
+                    role="row"
+                    tabIndex={0}
+                    className="tbl-row hov ad-row"
+                    aria-selected={openKey === r.a.document_version_id}
+                    onClick={() => setOpenKey(r.a.document_version_id)}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setOpenKey(r.a.document_version_id);
+                      }
+                    }}
+                  >
+                    <span role="cell" className="ad-cell">
+                      <span className="truncate ad-title" title={title}>{title}</span>
+                      {/* TODO(api): reference code and version label (A-01 · v1) — the opaque document id is shown until Document has a reference, see docs/implementation/BACKEND_GAPS.md */}
+                      <span className="truncate ad-sub" title={`${r.doc?.id ?? r.a.document_version_id}${sub ? ` · ${sub}` : ""}`}><span className="ad-code">{r.doc?.id ?? r.a.document_version_id}</span>{sub ? ` · ${sub}` : ""}</span>
+                    </span>
+                    <span role="cell">{r.undecided ? <Pill tone="neutral" size="sm">Not decided</Pill> : <Pill tone={STATUS[r.a.legal_status].tone} size="sm">{STATUS[r.a.legal_status].label}</Pill>}</span>
+                    <span role="cell" className="ad-sub nowrap" title={LEVELS[r.a.authority_level]}>Level {r.a.authority_level}</span>
+                    <span role="cell" className="ad-sub">{r.undecided ? "Not decided" : r.a.adopted ? "Yes" : "No"}</span>
+                    <span role="cell" className="ad-cell">
+                      {r.undecided ? <span className="ad-sub">Not decided yet</span> : (
+                        <>
+                          <span className="truncate ad-title" title={name(r.a.decided_by)}>{name(r.a.decided_by)}</span>
+                          <span className="truncate ad-sub">{formatDate(r.a.decided_at)}</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
       <Drawer open={Boolean(open)} onClose={() => setOpenKey(null)} title={open ? `${open.doc?.id ?? open.a.document_version_id}` : ""} subtitle={open?.doc?.title} width={560}>
         {open ? <AdoptionForm key={open.a.document_version_id} ws={ws} a={open.a} doc={open.doc} undecided={open.undecided} onDone={() => { setOpenKey(null); reload(); }} /> : null}
       </Drawer>
-    </>
+    </div>
   );
 }
 

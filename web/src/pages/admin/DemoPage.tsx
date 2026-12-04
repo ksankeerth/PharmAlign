@@ -3,16 +3,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, isApiError } from "../../api";
 import type { DemoPerson, DemoStatus, WorkspaceSummary } from "../../api/types";
-import { Button, Callout, Checkbox, ConfirmModal, EmptyState, ErrorState, KeyValue, PageHeader, Panel, Pill, Skeleton, Table, useToast } from "../../components";
+import { Button, Callout, Checkbox, ConfirmModal, EmptyState, ErrorState, PageHeader, Skeleton, useToast } from "../../components";
 import { homeFor } from "../../app/navigation";
 import { useSession } from "../../app/session";
 import { formatRelative } from "../../lib/format";
-import { ROLE_LABEL, type RoleGroup, roleGroup } from "../../lib/roles";
+import { VIEW_LABEL } from "../../lib/labels";
 import "./admin.css";
+import "./demo.css";
 
 const POLL_MS = 2000;
 const MODE_LABEL: Record<WorkspaceSummary["mode"], string> = { draft: "Setup", simulation: "Simulation", shadow: "Shadow", live: "Live" };
-const GROUP_ORDER: RoleGroup[] = ["case_officer", "platform_admin"];
 
 export default function DemoPage() {
   const { me } = useSession();
@@ -83,10 +83,25 @@ export default function DemoPage() {
 
   if (error && !status && !waiting) return <ErrorState error={error} onRetry={() => void load()} />;
   return (
-    <div className="stack">
-      <PageHeader title="Demo" subtitle="The demo data and the demo people to view the app as." />
-      <DataPanel status={status} waiting={waiting} onReset={() => { setWithLibrary(true); setOpen(true); }} />
-      <PeoplePanel />
+    <>
+      <PageHeader
+        title="Demo"
+        subtitle="The demo data, and the people you can view the app as. Everything here is synthetic."
+        actions={
+          <Button icon="refresh" onClick={() => { setWithLibrary(true); setOpen(true); }} disabled={waiting}>
+            Reset the demo…
+          </Button>
+        }
+      />
+      <div className="dm-page">
+        {waiting ? (
+          <Callout tone="look" title="Resetting the demo">
+            The data is being replaced. This page checks every 2 seconds and signs you in again when it is done. Do not close it.
+          </Callout>
+        ) : null}
+        <DataCard status={status} />
+        <PeopleSection />
+      </div>
       <ConfirmModal
         open={open}
         onClose={() => setOpen(false)}
@@ -109,65 +124,47 @@ export default function DemoPage() {
         }
         onConfirm={startReset}
       />
-    </div>
+    </>
   );
 }
 
-function DataPanel({ status, waiting, onReset }: { status: DemoStatus | null; waiting: boolean; onReset: () => void }) {
+function DataCard({ status }: { status: DemoStatus | null }) {
+  const ws = status?.workspaces.find((w) => w.country_code === "AE");
+  const items: { label: string; value: string }[] = status
+    ? [
+        { label: "Workspace", value: ws?.name ?? "None" },
+        { label: "Mode", value: ws ? MODE_LABEL[ws.mode] : "None" },
+        { label: "Loaded", value: status.loaded_at ? formatRelative(status.loaded_at) : "Not recorded" },
+        { label: "People · cases", value: `${status.people} · ${status.cases}` },
+        { label: "Real law text", value: status.with_library ? "Loaded" : "Not loaded" },
+      ]
+    : [];
   return (
-    <Panel
-      title="Demo data"
-      id="demo-data"
-      actions={
-        <Button variant="danger" icon="refresh" onClick={onReset} disabled={waiting}>
-          Reset the demo
-        </Button>
-      }
-    >
-      <div className="stack">
-        {waiting ? (
-          <Callout tone="look" title="Resetting the demo">
-            The data is being replaced. This page checks every 2 seconds and signs you in again when it is done. Do not close it.
-          </Callout>
-        ) : null}
-        {!status ? (
-          <Skeleton />
-        ) : (
-          <>
-            <KeyValue
-              columns={2}
-              items={[
-                { label: "Loaded", value: status.loaded_at ? formatRelative(status.loaded_at) : "" },
-                { label: "Real law text", value: status.with_library ? <Pill tone="pass" size="sm" icon="check">Loaded</Pill> : <Pill tone="neutral" size="sm">Not loaded</Pill> },
-                { label: "People", value: status.people },
-                { label: "Cases", value: status.cases },
-              ]}
-            />
-            <Table
-              rows={status.workspaces.filter((w) => w.country_code === "AE")}
-              rowKey={(w) => w.id}
-              dense
-              caption="Workspaces"
-              empty={<EmptyState title="No workspaces" icon="globe" />}
-              columns={[
-                { key: "name", header: "Workspace", sort: (w) => w.name, render: (w) => <span className="strong">{w.name}</span> },
-                { key: "country", header: "Country code", render: (w) => <code>{w.country_code}</code> },
-                { key: "mode", header: "Mode", render: (w) => MODE_LABEL[w.mode] },
-              ]}
-            />
-          </>
-        )}
-      </div>
-    </Panel>
+    <section className="card dm-data" id="demo-data" aria-label="Demo data">
+      {status
+        ? items.map((i) => (
+            <div key={i.label} className="dm-fact">
+              <span className="sub">{i.label}</span>
+              <span className="dm-value truncate" title={i.value}>{i.value}</span>
+            </div>
+          ))
+        : Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="dm-fact">
+              <Skeleton width={70} height={12} />
+              <Skeleton width={110} height={16} />
+            </div>
+          ))}
+    </section>
   );
 }
 
-function PeoplePanel() {
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+
+function PeopleSection() {
   const { people, switchPerson } = useSession();
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  const groups = GROUP_ORDER.map((group) => ({ group, people: people.filter((p) => roleGroup(p.view) === group) })).filter((g) => g.people.length > 0);
 
   const viewAs = async (p: DemoPerson) => {
     setBusy(p.person_id);
@@ -182,35 +179,30 @@ function PeoplePanel() {
   };
 
   return (
-    <Panel title="People to view as" id="demo-people">
-      <div className="stack">
-        <p>Each person sees the app as their role does.</p>
-        {groups.length === 0 ? <EmptyState title="No demo people" icon="users" /> : null}
-        {groups.map((g) => (
-          <div key={g.group} className="stack-sm">
-            <h3>{ROLE_LABEL[g.group]}</h3>
-            <Table
-              rows={g.people}
-              rowKey={(p) => p.person_id}
-              dense
-              caption={`${ROLE_LABEL[g.group]} people`}
-              columns={[
-                { key: "name", header: "Person", render: (p) => <span className="strong">{p.display_name}</span> },
-                {
-                  key: "act",
-                  header: <span className="visually-hidden">Actions</span>,
-                  align: "right",
-                  render: (p) => (
-                    <Button size="sm" onClick={() => void viewAs(p)} loading={busy === p.person_id}>
-                      View as
-                    </Button>
-                  ),
-                },
-              ]}
-            />
-          </div>
-        ))}
+    <section id="demo-people" aria-labelledby="demo-people-h" className="dm-people">
+      <div className="dm-people-head">
+        <h2 id="demo-people-h">View the app as</h2>
+        <span className="sub">Each person sees the app as their role does</span>
       </div>
-    </Panel>
+      {people.length === 0 ? (
+        <div className="card dm-empty"><EmptyState title="No demo people" icon="users" /></div>
+      ) : (
+        <ul className="dm-grid">
+          {people.map((p) => (
+            // TODO(api): DemoPerson has no description, so the sub-line is only the role label — see docs/implementation/BACKEND_GAPS.md
+            <li key={p.person_id} className="card dm-person">
+              <span className="ic dm-av" aria-hidden="true">{initials(p.display_name)}</span>
+              <span className="dm-who">
+                <span className="truncate dm-name" title={p.display_name}>{p.display_name}</span>
+                <span className="truncate sub">{VIEW_LABEL[p.view]}</span>
+              </span>
+              <Button size="sm" aria-label={`View as ${p.display_name}`} onClick={() => void viewAs(p)} loading={busy === p.person_id}>
+                View as
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

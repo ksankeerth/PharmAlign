@@ -284,6 +284,61 @@ async def set_adoption(req, ctx):
     return a
 
 
+@op("GET", "/api/v1/workspaces/{workspace_id}/library-rows")
+async def library_rows(req, ctx):
+    """The library in one read, so a list need not join documents, versions and adoptions itself."""
+    wctx = await reach(ctx, req.path.workspace_id)
+    q = req.query
+    row = ROW["document"]
+    where = [c for c in (
+        None if ctx.view == "platform_admin" else or_(row.shelf == "shared", row.country == await country_of(wctx)),
+        row.shelf == q.shelf if q.shelf else None,
+    ) if c is not None]
+    docs = await STORES["document"].list(wctx, *where)
+    versions = {v.id: v for v in await STORES["document_version"].list(wctx, ROW["document_version"].id.in_([d.latest_version_id for d in docs if d.latest_version_id]))}
+    adoptions = {a.document_version_id: a for a in await STORES["tenant_document_adoption"].list(wctx)}
+    needle = (q.q or "").casefold().strip()
+    out = []
+    for d in sorted(docs, key=lambda d: d.id):
+        v = versions.get(d.latest_version_id) if d.latest_version_id else None
+        a = adoptions.get(d.latest_version_id) if d.latest_version_id else None
+        r = m.LibraryRow(
+            document_id=d.id, title=d.title, description=d.description, issuer=d.issuer, shelf=d.shelf, doc_type=d.doc_type, language=d.language,
+            version_id=v.id if v else None, version_label=v.version_label if v else None, review_status=v.review_status if v else None,
+            quality_status=v.quality_status if v else None, held=v.held if v else False, updated_at=v.added_at if v else None,
+            legal_status=a.legal_status if a else None, authority_level=a.authority_level if a else None,
+            in_force_until=a.in_force_until if a else None, next_check_on=d.next_check_on,
+        )
+        if q.legal_status and (r.legal_status or "undecided") != q.legal_status:
+            continue
+        if q.review_status and r.review_status != q.review_status:
+            continue
+        if needle and needle not in f"{d.id} {d.title} {d.issuer}".casefold():
+            continue
+        out.append(r)
+    return paginate(out, with_limit(q, 200))
+
+
+@op("GET", "/api/v1/workspaces/{workspace_id}/recently-cited")
+async def recently_cited(req, ctx):
+    """Which library documents the checks rely on now. A check counts once per document, at its last update."""
+    wctx = await reach(ctx, req.path.workspace_id)
+    row = ROW["check_result"]
+    seen: dict[str, tuple[int, object]] = {}
+    for c in await STORES["check_result"].list(wctx, row.is_current.is_(True)):
+        docs = {c.source.doc_id} if c.source else set()
+        docs |= {e.anchor.split(":", 1)[0] for e in c.evidence}
+        for doc_id in docs:
+            n, last = seen.get(doc_id, (0, None))
+            seen[doc_id] = (n + 1, c.updated_at if last is None or c.updated_at > last else last)
+    out = []
+    for doc_id, (n, last) in sorted(seen.items(), key=lambda kv: kv[1][1], reverse=True):
+        doc = await STORES["document"].get(wctx, doc_id)
+        if doc:  # dossier files are not library documents
+            out.append(m.RecentlyCited(document_id=doc.id, title=doc.title, citations=n, last_cited_at=last))
+    return paginate(out, with_limit(req.query, 10))
+
+
 @op("GET", "/api/v1/workspaces/{workspace_id}/slots")
 async def list_slots(req, ctx):
     wctx = await reach(ctx, req.path.workspace_id)

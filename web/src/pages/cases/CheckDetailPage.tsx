@@ -2,16 +2,18 @@
 // code evaluated, each quote beside its dossier page, the Challenger's view, any waiver
 // or confirmation with its fingerprint, suspect pages and the saved trace.
 // Actions send the fingerprint the person read, so a change in between is refused.
-import { useEffect, useState } from "react";
+// Layout follows the Check board: question, finding, law and the person's call on the
+// left; the evidence page on the right; the working (rule, challenger, trace) below.
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
-import type { CheckDetail, CheckTrace, ConfirmationView, DossierDocument, Evidence, RuleOutcome, WaiverView } from "../../api/types";
+import type { CheckDetail, CheckResult, CheckTrace, ConfirmationView, DossierDocument, Evidence, RuleOutcome, WaiverView } from "../../api/types";
 import { useSession } from "../../app/session";
-import { Button, ButtonLink, Callout, ErrorState, EvidenceQuote, FingerprintNote, Icon, KeyValue, Panel, Pill, SeverityBadge, SkeletonLines, StatusPill, useToast } from "../../components";
+import { Button, ButtonLink, Callout, checkTone, ErrorState, EvidenceQuote, FingerprintNote, Icon, KeyValue, Pill, SeverityBadge, SkeletonLines, StatusPill, useToast } from "../../components";
 import { useApi } from "../../hooks/useApi";
 import { formatDateTime, formatRelative, shortFingerprint } from "../../lib/format";
 import { humanize } from "../../lib/labels";
-import { DossierPageView, SourceCard } from "./EvidenceViewer";
+import { HiddenText, SourceCard } from "./EvidenceViewer";
 import { ActionDialog, describeSource, evidenceHref, METHOD, parseAnchor, Refusal, useCaseDocs, useNames, useReadFingerprint, useSourceTitles } from "./shared";
 import { actsAs } from "../../lib/roles";
 
@@ -19,6 +21,14 @@ const LEGAL_FORCE: Record<CheckDetail["legal_force"], { label: string; severity:
   binding: { label: "Binding law", severity: "blocking", hint: "Only a Decision Maker may waive it." },
   guidance: { label: "Guidance", severity: "review", hint: "Followed unless a reason is recorded." },
   none: { label: "Local practice", severity: "info", hint: "No legal force of its own." },
+};
+
+const LEGAL_STATUS: Record<string, string> = {
+  in_force: "In force",
+  draft: "Draft",
+  superseded: "Superseded",
+  review_needed: "Review needed",
+  not_applicable: "Not applicable",
 };
 
 const AGENT_STATUS: Record<NonNullable<CheckDetail["agent_status"]>, string> = {
@@ -34,25 +44,190 @@ const CHALLENGE: Record<NonNullable<CheckDetail["challenge"]>["verdict"], { tone
   cannot_verify: { tone: "look", label: "Cannot verify" },
 };
 
+/** True when the text contains Arabic letters (code points 0x0600 to 0x06FF). */
+function isArabic(text: string): boolean {
+  for (const ch of text) {
+    const n = ch.codePointAt(0) ?? 0;
+    if (n >= 0x600 && n <= 0x6ff) return true;
+  }
+  return false;
+}
+
+const CLEAR = new Set(["pass", "confirmed", "waived", "skipped", "pending"]);
+
+/** Marks each quote that appears in the text. */
+function Marked({ text, quotes }: { text: string; quotes: string[] }): ReactNode {
+  const usable = quotes.filter((q) => q.trim() && text.includes(q));
+  if (!usable.length) return text;
+  const pattern = new RegExp(`(${usable.map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
+  return text.split(pattern).map((part, i) => (i % 2 === 1 ? <mark key={i} className="hl">{part}</mark> : <Fragment key={i}>{part}</Fragment>));
+}
+
+/** The text of the cited clause, found among the chunks of the pinned library version. */
+function useClauseText(versionId: string | undefined, clause: string | null | undefined) {
+  return useApi(
+    async () => {
+      if (!versionId || !clause) return null;
+      const norm = (s: string) => s.trim().toLowerCase().replace(/^(article|clause)\s+/, "");
+      let cursor: string | undefined;
+      for (let i = 0; i < 8; i++) {
+        const page = await api.listChunks(versionId, { cursor, limit: 200 });
+        // The clause is the article, or the heading the chunk sits under, or the number its text opens with.
+        const want = norm(clause);
+        const heading = (c: { section_path?: string | null }) => norm((c.section_path ?? "").split(">").pop() ?? "");
+        const opens = (t: string) => t.trim().toLowerCase().startsWith(`${want}.`) || t.trim().toLowerCase().startsWith(`${want} `);
+        const hit = page.items.find((c) => c.article && norm(c.article) === want) ?? page.items.find((c) => heading(c) === want || opens(heading(c)) || opens(c.text));
+        if (hit) return hit;
+        if (!page.next_cursor) return null;
+        cursor = page.next_cursor;
+      }
+      return null;
+    },
+    [versionId, clause],
+    { live: false, enabled: Boolean(versionId && clause) },
+  );
+}
+
+/** One dossier page as stored, with the cited quotes marked. */
+function PageSheet({ documentId, page, docs, quotes }: { documentId: string; page: number; docs?: DossierDocument[]; quotes: string[] }) {
+  const doc = docs?.find((d) => d.id === documentId);
+  const { data, error, loading, reload } = useApi(() => api.getDossierPage(documentId, page), [documentId, page], { live: false });
+  const arabic = doc?.language === "ar";
+  const found = data ? quotes.some((q) => q.trim() && data.text.includes(q)) : true;
+  return (
+    <>
+      <div className="check-file">
+        <span className="check-file-name">
+          <Icon name="file-text" size={18} />
+          <span className="truncate" title={doc?.filename ?? documentId}>
+            {doc?.filename ?? documentId}
+          </span>
+          {arabic ? <span className="chip">Arabic</span> : null}
+          {data?.suspect ? (
+            <Pill tone="held" size="sm">
+              Suspect page
+            </Pill>
+          ) : null}
+        </span>
+        <span className="check-file-where">
+          {doc?.module ? <span>Module {doc.module}</span> : null}
+          <span className="num">
+            Page {page}
+            {doc?.pages ? ` of ${doc.pages}` : ""}
+          </span>
+        </span>
+      </div>
+      <article className="check-sheet" aria-label={`${doc?.filename ?? documentId}, page ${page}`}>
+        <span className="check-sheet-label">Page {page} · as stored</span>
+        {error ? (
+          <ErrorState error={error} onRetry={reload} />
+        ) : !data ? (
+          loading ? <SkeletonLines lines={6} /> : null
+        ) : (
+          <>
+            <div className={`check-sheet-body${arabic ? " ar" : ""}`} {...(arabic ? { dir: "rtl", lang: "ar" } : {})}>
+              {data.text.trim() ? <Marked text={data.text} quotes={quotes} /> : <span className="muted">This page has no readable text.</span>}
+            </div>
+            {!found && data.text.trim() ? <p className="check-sheet-note">The quote is not found word for word on this page. It is listed below.</p> : null}
+            {data.hidden_text ? <HiddenText text={data.hidden_text} /> : null}
+          </>
+        )}
+      </article>
+    </>
+  );
+}
+
+function EvidenceSection({ check, docs, canMark, onOpened }: { check: CheckDetail; docs?: DossierDocument[]; canMark: boolean; onOpened: () => void }) {
+  const all: Evidence[] = [...check.evidence];
+  for (const f of check.extracted) for (const e of f.evidence) if (!all.some((x) => x.anchor === e.anchor && x.quote === e.quote)) all.push(e);
+  const firstIdx = Math.max(0, all.findIndex((e) => parseAnchor(e.anchor).kind === "dossier"));
+  const [idx, setIdx] = useState(firstIdx);
+  useEffect(() => {
+    if (idx >= all.length) setIdx(firstIdx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [check.fingerprint]);
+  const activeEv: Evidence | undefined = all[idx] ?? all[0];
+  const active = activeEv?.anchor ?? null;
+
+  const shown = active ? parseAnchor(active) : null;
+  const challengeQuotes = new Set(check.challenge?.verdict === "disputed" ? check.challenge.evidence.map((e) => e.anchor) : []);
+  const opened = check.evidence_opened_at ? <span className="sub">Evidence opened {formatRelative(check.evidence_opened_at)}</span> : canMark && all.length ? <Button size="sm" icon="eye" onClick={onOpened}>Mark evidence opened</Button> : null;
+
+  return (
+    <section className="check-evidence" aria-label="Evidence">
+      {!all.length ? (
+        <p className="check-empty">
+          {check.status === "skipped" || check.status === "pending" || check.status === "running" ? "Nothing to show until this check runs." : check.status === "error" ? "No evidence: the check did not finish." : "This check cites no pages. Its rule reads structured values only."}
+        </p>
+      ) : (
+        <>
+          {shown?.kind === "dossier" && shown.page ? (
+            <PageSheet documentId={shown.doc} page={shown.page} docs={docs} quotes={all.filter((e) => e.anchor === active).map((e) => e.quote)} />
+          ) : activeEv ? (
+            <SourceCard anchor={activeEv.anchor} quote={activeEv.quote} />
+          ) : null}
+          <div className="check-legend">
+            <span className="check-legend-key">
+              <mark className="hl check-swatch" />
+              The quote the AI used
+            </span>
+            {/* TODO(api): the board shows the file's sha256 fingerprint, but a case document has no hash field — see docs/implementation/BACKEND_GAPS.md */}
+            <span className="nowrap" title="The server does not return a hash for case documents yet.">
+              File fingerprint <span className="check-hash-missing">Not available yet</span>
+            </span>
+          </div>
+          <div className="check-quotes">
+            <div className="check-quotes-head">
+              <span className="lbl">{all.length === 1 ? "Quote" : `${all.length} quotes`}</span>
+              <span className="check-quotes-tools">
+                {opened}
+                {shown?.kind === "dossier" && shown.page ? (
+                  <Link className="sub" to={evidenceHref(check.case_id, shown.doc, shown.page)}>
+                    Open in the dossier
+                  </Link>
+                ) : null}
+              </span>
+            </div>
+            {all.map((e, i) => {
+              const a = parseAnchor(e.anchor);
+              return (
+                <div key={`${e.anchor}${e.quote}${i}`} className={i === idx ? "check-quote is-active" : "check-quote"}>
+                  <EvidenceQuote
+                    evidence={e}
+                    source={describeSource(e.anchor, docs)}
+                    tone={challengeQuotes.has(e.anchor) ? "contradicts" : a.kind === "dossier" ? "default" : "reference"}
+                    onOpen={() => {
+                      setIdx(i);
+                      if (canMark && !check.evidence_opened_at) onOpened();
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function RuleBlock({ rule }: { rule: RuleOutcome }) {
   return (
-    <div className="cw-rule">
-      <div className="row-between">
-        <span className="cw-section-title" style={{ margin: 0 }}>
-          Rule evaluated by code
-        </span>
+    <section className="card cd-card" aria-label="Rule evaluated by code">
+      <div className="cd-head">
+        <h2 className="cd-title">Rule evaluated by code</h2>
         {rule.passed ? (
-          <Pill tone="pass" icon="check" size="sm">
+          <Pill tone="pass" size="sm">
             Rule passed
           </Pill>
         ) : (
-          <Pill tone="held" icon="x" size="sm">
+          <Pill tone="held" size="sm">
             Rule not met
           </Pill>
         )}
       </div>
-      <code className="cw-rule-expr">rule: {rule.rule}</code>
-      <dl className="cw-inputs" aria-label="Inputs to the rule">
+      <code className="cd-rule">rule: {rule.rule}</code>
+      <dl className="cd-inputs" aria-label="Inputs to the rule">
         {Object.entries(rule.inputs).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -60,89 +235,22 @@ function RuleBlock({ rule }: { rule: RuleOutcome }) {
           </div>
         ))}
       </dl>
-    </div>
-  );
-}
-
-function EvidencePanel({ check, docs, canMark, onOpened }: { check: CheckDetail; docs?: DossierDocument[]; canMark: boolean; onOpened: () => void }) {
-  const all: Evidence[] = [...check.evidence];
-  for (const f of check.extracted) for (const e of f.evidence) if (!all.some((x) => x.anchor === e.anchor && x.quote === e.quote)) all.push(e);
-  const firstDossier = all.find((e) => parseAnchor(e.anchor).kind === "dossier");
-  const [active, setActive] = useState<string | null>(firstDossier?.anchor ?? all[0]?.anchor ?? null);
-  useEffect(() => {
-    if (active && !all.some((e) => e.anchor === active)) setActive(firstDossier?.anchor ?? all[0]?.anchor ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [check.fingerprint]);
-
-  if (!all.length) {
-    return (
-      <Panel title="Evidence">
-        <p className="small muted">{check.status === "skipped" || check.status === "pending" || check.status === "running" ? "Nothing to show until this check runs." : check.status === "error" ? "No evidence: the check did not finish." : "This check cites no pages. Its rule reads structured values only."}</p>
-      </Panel>
-    );
-  }
-  const shown = active ? parseAnchor(active) : null;
-  const challengeQuotes = new Set(check.challenge?.verdict === "disputed" ? check.challenge.evidence.map((e) => e.anchor) : []);
-  return (
-    <Panel
-      title="Evidence"
-      actions={
-        check.evidence_opened_at ? (
-          <span className="xsmall muted">Evidence opened {formatRelative(check.evidence_opened_at)}</span>
-        ) : canMark ? (
-          <Button size="sm" icon="eye" onClick={onOpened}>
-            Mark evidence opened
-          </Button>
-        ) : null
-      }
-    >
-      <div className="cw-evidence-grid">
-        <div className="cw-evidence-list">
-          {all.map((e, i) => {
-            const a = parseAnchor(e.anchor);
-            return (
-              <EvidenceQuote
-                key={`${e.anchor}${e.quote}${i}`}
-                evidence={e}
-                source={describeSource(e.anchor, docs)}
-                tone={challengeQuotes.has(e.anchor) ? "contradicts" : a.kind === "dossier" ? "default" : "reference"}
-                onOpen={(anchor) => {
-                  setActive(anchor);
-                  if (canMark && !check.evidence_opened_at) onOpened();
-                }}
-              />
-            );
-          })}
-        </div>
-        <div className="stack-sm">
-          {shown?.kind === "dossier" && shown.page ? (
-            <>
-              <DossierPageView documentId={shown.doc} page={shown.page} docs={docs} quotes={all.filter((e) => e.anchor === active).map((e) => e.quote)} />
-              <Link className="xsmall" to={evidenceHref(check.case_id, shown.doc, shown.page)}>
-                Open in the dossier
-              </Link>
-            </>
-          ) : active ? (
-            all.filter((e) => e.anchor === active).map((e) => <SourceCard key={e.quote} anchor={e.anchor} quote={e.quote} />)
-          ) : null}
-        </div>
-      </div>
-    </Panel>
+    </section>
   );
 }
 
 function ClearanceCard({ kind, item, names }: { kind: "Waiver" | "Confirmation"; item: WaiverView | ConfirmationView; names: (id: string) => string }) {
   const note = "reason" in item ? item.reason : item.note;
   return (
-    <div className="stack-sm">
-      <div className="row">
-        <strong className="small">{kind}</strong>
+    <div className="cd-clearance">
+      <div className="cd-head">
+        <strong>{kind}</strong>
         {item.valid ? (
-          <Pill tone="pass" icon="check" size="sm">
+          <Pill tone="pass" size="sm">
             Valid
           </Pill>
         ) : (
-          <Pill tone="look" icon="alert-triangle" size="sm">
+          <Pill tone="look" size="sm">
             No longer counts
           </Pill>
         )}
@@ -155,7 +263,35 @@ function ClearanceCard({ kind, item, names }: { kind: "Waiver" | "Confirmation";
           { label: "Tied to fingerprint", value: <span title={item.fingerprint}>{shortFingerprint(item.fingerprint, 14)}</span>, mono: true },
         ]}
       />
-      {item.valid ? null : <p className="xsmall">The evidence changed after this was recorded, so it stopped counting.</p>}
+      {item.valid ? null : <p className="sub">The evidence changed after this was recorded, so it stopped counting.</p>}
+    </div>
+  );
+}
+
+function TraceTable({ title, heads, rows }: { title: string; heads: string[]; rows: { key: number; refused?: boolean; cells: ReactNode[] }[] }) {
+  return (
+    <div className="cd-trace-block">
+      <h3 className="cd-subtitle">{title}</h3>
+      <table className="cd-table">
+        <thead>
+          <tr>
+            {heads.map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className={r.refused ? "is-refused" : undefined}>
+              {r.cells.map((c, i) => (
+                <td key={i}>{c}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -163,141 +299,127 @@ function ClearanceCard({ kind, item, names }: { kind: "Waiver" | "Confirmation";
 function TracePanel({ trace }: { trace: CheckTrace }) {
   const refused = trace.gate_decisions.filter((g) => !g.allowed);
   return (
-    <Panel
-      title="Trace"
-      actions={
-        trace.basis === "saved_reasoning" ? (
-          <Pill tone="pass" icon="history" size="sm">
+    <section className="card cd-card" aria-label="Trace">
+      <div className="cd-head">
+        <h2 className="cd-title">Trace</h2>
+        {trace.basis === "saved_reasoning" ? (
+          <Pill tone="pass" size="sm">
             Saved reasoning
           </Pill>
         ) : trace.basis === "rule_trace" ? (
-          <Pill tone="pass" icon="settings" size="sm">
+          <Pill tone="pass" size="sm">
             Rule trace
           </Pill>
         ) : (
-          <Pill tone="neutral" icon="info" size="sm">
+          <Pill tone="neutral" size="sm">
             Not saved
           </Pill>
-        )
-      }
-    >
-      <div className="stack">
-        {trace.basis === "not_saved" ? <p className="small muted">No reasoning was saved for this run. Nothing is written after the fact.</p> : null}
-        {trace.reasoning ? <p className="cw-reasoning">{trace.reasoning}</p> : null}
-        {trace.basis === "rule_trace" && trace.rule_outcome ? <p className="small">Code evaluated the rule above with those inputs. No model decided the outcome.</p> : null}
-
-        {refused.length ? (
-          <Callout tone="held" title={`The gate refused ${refused.length} output${refused.length === 1 ? "" : "s"} in this run`} icon="shield">
-            {refused[0].detail ?? humanize(refused[0].rule)}
-          </Callout>
-        ) : null}
-
-        {trace.gate_decisions.length ? (
-          <div>
-            <h3 className="cw-section-title">Gate decisions</h3>
-            <div className="cw-trace-wrap">
-              <table className="cw-trace-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Decision</th>
-                    <th scope="col">Checkpoint</th>
-                    <th scope="col">Rule</th>
-                    <th scope="col">Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trace.gate_decisions.map((g, i) => (
-                    <tr key={i} className={g.allowed ? undefined : "cw-trace-refused"}>
-                      <td className="nowrap">
-                        <Icon name={g.allowed ? "check" : "x"} size={13} /> <strong>{g.allowed ? "Allowed" : "Refused"}</strong>
-                      </td>
-                      <td>{humanize(g.checkpoint)}</td>
-                      <td>
-                        <code className="xsmall">{g.rule}</code>
-                      </td>
-                      <td>{g.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
-
-        {trace.tool_calls.length ? (
-          <div>
-            <h3 className="cw-section-title">Tool calls</h3>
-            <div className="cw-trace-wrap">
-              <table className="cw-trace-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Tool</th>
-                    <th scope="col">What it did</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trace.tool_calls.map((t, i) => (
-                    <tr key={i} className={t.denied || t.error ? "cw-trace-refused" : undefined}>
-                      <td>
-                        <code className="xsmall">{t.tool}</code>
-                      </td>
-                      <td>
-                        {t.summary}
-                        {t.denied ? " (denied)" : ""}
-                        {t.error ? ` (${t.error})` : ""}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
-
-        {trace.model_calls.length ? (
-          <div>
-            <h3 className="cw-section-title">Model calls</h3>
-            <div className="cw-trace-wrap">
-              <table className="cw-trace-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Model</th>
-                    <th scope="col">Input tokens</th>
-                    <th scope="col">Output tokens</th>
-                    <th scope="col">Duration</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trace.model_calls.map((m, i) => (
-                    <tr key={i}>
-                      <td>
-                        <code className="xsmall">{m.model}</code>
-                        {m.fallback ? " (fallback)" : ""}
-                      </td>
-                      <td className="num">{m.input_tokens}</td>
-                      <td className="num">{m.output_tokens}</td>
-                      <td className="num">{(m.duration_ms / 1000).toFixed(1)} s</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
-
-        <KeyValue
-          columns={2}
-          items={[
-            { label: "Run", value: trace.run_id, mono: true },
-            { label: "Agent version", value: trace.agent_version, mono: true },
-            { label: "Prompt hash", value: trace.prompt_hash, mono: true },
-            { label: "Pack version", value: trace.pack_version_id, mono: true },
-            { label: "Library snapshot", value: trace.kb_snapshot_id, mono: true },
-            { label: "Usage", value: trace.usage ? `${trace.usage.model_calls} model calls, ${trace.usage.tool_calls} tool calls, ${trace.usage.input_tokens + trace.usage.output_tokens} tokens` : null },
-          ]}
-        />
+        )}
       </div>
-    </Panel>
+      {trace.basis === "not_saved" ? <p className="cd-text muted">No reasoning was saved for this run. Nothing is written after the fact.</p> : null}
+      {trace.reasoning ? <p className="cd-reasoning">{trace.reasoning}</p> : null}
+      {trace.basis === "rule_trace" && trace.rule_outcome ? <p className="cd-text">Code evaluated the rule above with those inputs. No model decided the outcome.</p> : null}
+
+      {refused.length ? (
+        <Callout tone="held" title={`The gate refused ${refused.length} output${refused.length === 1 ? "" : "s"} in this run`} icon="shield">
+          {refused[0].detail ?? humanize(refused[0].rule)}
+        </Callout>
+      ) : null}
+
+      {trace.gate_decisions.length ? (
+        <TraceTable
+          title="Gate decisions"
+          heads={["Decision", "Checkpoint", "Rule", "Detail"]}
+          rows={trace.gate_decisions.map((g, i) => ({
+            key: i,
+            refused: !g.allowed,
+            cells: [
+              <strong key="a">{g.allowed ? "Allowed" : "Refused"}</strong>,
+              humanize(g.checkpoint),
+              <code key="r" className="sub">
+                {g.rule}
+              </code>,
+              g.detail,
+            ],
+          }))}
+        />
+      ) : null}
+
+      {trace.tool_calls.length ? (
+        <TraceTable
+          title="Tool calls"
+          heads={["Tool", "What it did"]}
+          rows={trace.tool_calls.map((t, i) => ({
+            key: i,
+            refused: Boolean(t.denied || t.error),
+            cells: [
+              <code key="t" className="sub">
+                {t.tool}
+              </code>,
+              `${t.summary}${t.denied ? " (denied)" : ""}${t.error ? ` (${t.error})` : ""}`,
+            ],
+          }))}
+        />
+      ) : null}
+
+      {trace.model_calls.length ? (
+        <TraceTable
+          title="Model calls"
+          heads={["Model", "Input tokens", "Output tokens", "Duration"]}
+          rows={trace.model_calls.map((m, i) => ({
+            key: i,
+            cells: [
+              <Fragment key="m">
+                <code className="sub">{m.model}</code>
+                {m.fallback ? " (fallback)" : ""}
+              </Fragment>,
+              m.input_tokens,
+              m.output_tokens,
+              `${(m.duration_ms / 1000).toFixed(1)} s`,
+            ],
+          }))}
+        />
+      ) : null}
+
+      <KeyValue
+        columns={2}
+        items={[
+          { label: "Run", value: trace.run_id, mono: true },
+          { label: "Agent version", value: trace.agent_version, mono: true },
+          { label: "Prompt hash", value: trace.prompt_hash, mono: true },
+          { label: "Pack version", value: trace.pack_version_id, mono: true },
+          { label: "Library snapshot", value: trace.kb_snapshot_id, mono: true },
+          { label: "Usage", value: trace.usage ? `${trace.usage.model_calls} model calls, ${trace.usage.tool_calls} tool calls, ${trace.usage.input_tokens + trace.usage.output_tokens} tokens` : null },
+        ]}
+      />
+    </section>
+  );
+}
+
+/** The checks that need a person, as chips to move between them. The open check always shows. */
+function CheckSwitcher({ caseId, current }: { caseId: string; current: CheckDetail }) {
+  const list = useApi(() => api.listCaseChecks(caseId), [caseId]);
+  const needing: CheckResult[] = (list.data?.items ?? []).filter((c) => !CLEAR.has(c.status));
+  const shown = needing.slice(0, 6);
+  if (!shown.some((c) => c.id === current.id) && current.is_current !== false) {
+    const me = list.data?.items.find((c) => c.id === current.id);
+    if (me) shown.unshift(me);
+  }
+  if (shown.length < 2) return null;
+  return (
+    <div className="check-switch" role="group" aria-label="Checks that need you">
+      {shown.map((c) => (
+        <Link key={c.id} to={`/cases/${caseId}/checks/${encodeURIComponent(c.id)}`} className={c.id === current.id ? "check-chip is-on" : "check-chip"} aria-current={c.id === current.id ? "page" : undefined} title={`${c.check_id}: ${c.name}`}>
+          <span className="dot" style={{ color: `var(--${checkTone(c.status) === "neutral" ? "ink-4" : checkTone(c.status) === "accent" ? "accent" : checkTone(c.status)})` }} aria-hidden="true" />
+          <span className="truncate">{c.name}</span>
+        </Link>
+      ))}
+      {needing.length > shown.length ? (
+        <Link to={`/cases/${caseId}/checks`} className="check-chip check-chip-more">
+          +{needing.length - shown.length} more
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
@@ -319,6 +441,8 @@ export default function CheckDetailPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [refusal, setRefusal] = useState<unknown>(null);
   const { fingerprint: read, stale, accept } = useReadFingerprint(check.data?.fingerprint, checkResultId);
+  const sourceDoc = check.data?.source ? sourceOf(check.data.source.doc_id) : null;
+  const clause = useClauseText(sourceDoc?.document_version_id, check.data?.source?.clause);
 
   if (check.error) return <ErrorState error={check.error} onRetry={check.reload} />;
   if (!check.data) return <SkeletonLines lines={10} />;
@@ -333,6 +457,8 @@ export default function CheckDetailPage() {
   const force = LEGAL_FORCE[c.legal_force];
   const onThis = threads.data?.items.filter((t) => t.target.type === "check" && t.target.ref === c.id) ?? [];
   const openThreads = onThis.filter((t) => t.status === "open");
+  const findingLead = c.method === "agent" ? "The AI found" : c.method === "typed" ? "The AI read, and code decided" : c.method === "person" ? "A person decides" : "Code found";
+  const noteQuestion = c.question_for_company;
 
   const markOpened = () => {
     api.recordEvidenceOpened(c.id).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Could not record that."));
@@ -344,20 +470,12 @@ export default function CheckDetailPage() {
   };
 
   return (
-    <div className="stack">
-      <div className="row-between">
-        <div className="row">
-          <Link to={`/cases/${caseId}/checks`} className="small">
-            <Icon name="chevron-left" size={12} /> All checks
-          </Link>
-          <code>{c.check_id}</code>
-          <strong>{c.name}</strong>
-          <StatusPill status={c.status} />
-          {c.blocking ? <SeverityBadge severity="blocking" /> : <SeverityBadge severity="info" label="Advisory" />}
-        </div>
-        <span className="xsmall muted num">
-          Generation {c.generation}, attempt {c.attempt}, updated {formatRelative(c.updated_at)}
-        </span>
+    <div className="check-page">
+      <div className="check-top">
+        <Link to={`/cases/${caseId}/checks`} className="check-back">
+          <Icon name="chevron-left" size={14} /> All checks
+        </Link>
+        <CheckSwitcher caseId={caseId} current={c} />
       </div>
 
       {old ? (
@@ -386,202 +504,243 @@ export default function CheckDetailPage() {
         </Callout>
       ) : null}
 
-      <div className="cw-split">
-        <div className="stack">
-          <Panel title="Question">
-            <div className="stack-sm">
-              <p className="cw-question">{c.question}</p>
-              <div className="row small">
-                <span title={force.hint}>
-                  <SeverityBadge severity={force.severity} label={force.label} />
-                </span>
-                {c.source ? (
-                  <span className="icon-line">
-                    <Icon name="book" size={13} />
-                    <span>
-                      <code>{c.source.doc_id}</code>
-                      {sourceOf(c.source.doc_id) ? ` ${sourceOf(c.source.doc_id)?.title}` : ""}
-                      {c.source.clause ? `, clause ${c.source.clause}` : ""}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="muted">No source clause: local practice or a process rule.</span>
-                )}
-                <span className="muted">{c.may_pass_alone ? "May pass without a person." : "An agent may not pass this alone."}</span>
-              </div>
+      <div className="check-split">
+        <section className="check-left" aria-labelledby="check-q">
+          <div className="check-head">
+            <div className="check-head-meta">
+              <StatusPill status={c.status} />
+              <code className="check-code" title={c.name}>
+                {c.check_id}
+              </code>
+              {c.blocking ? <SeverityBadge severity="blocking" /> : <SeverityBadge severity="info" label="Advisory" />}
             </div>
-          </Panel>
+            <h2 id="check-q" className="serif check-question">
+              {c.question}
+            </h2>
+            <span className="sub num">
+              {c.name} · generation {c.generation}, attempt {c.attempt}, updated {formatRelative(c.updated_at)}
+            </span>
+          </div>
 
-          <Panel title="Finding">
-            <div className="stack-sm">
-              <div className="row small">
-                <span className="strong">{METHOD[c.method].label}</span>
-                <span className="muted">{METHOD[c.method].hint}</span>
-              </div>
-              {c.agent_status ? (
-                <div className="row small">
-                  <span>{c.agent ? names(c.agent) : "Agent"} says:</span>
-                  <Pill tone={c.agent_status === "met" ? "pass" : c.agent_status === "cannot_tell" ? "neutral" : "look"} size="sm">
-                    {AGENT_STATUS[c.agent_status]}
-                  </Pill>
-                </div>
-              ) : null}
-              {c.status !== "error" && c.status !== "skipped" && c.summary ? <p className="small" style={{ margin: 0 }}>{c.summary}</p> : null}
-              {c.extracted.length ? (
-                <div className="cw-trace-wrap">
-                  <h3 className="cw-section-title">Typed extraction</h3>
-                  <table className="cw-trace-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Value</th>
-                        <th scope="col">Extracted</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Where</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {c.extracted.map((f) => (
-                        <tr key={f.key}>
-                          <td>
-                            <code className="xsmall">{f.key}</code>
-                          </td>
-                          <td>
-                            <strong>{f.value ?? "None"}</strong>
-                            {f.unit && f.value && !f.value.includes(f.unit) ? ` ${f.unit}` : ""}
-                          </td>
-                          <td>{humanize(f.status)}</td>
-                          <td className="xsmall">{f.evidence[0] ? describeSource(f.evidence[0].anchor, docs.data?.items) : "None"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : null}
-              {c.rule_outcome ? <RuleBlock rule={c.rule_outcome} /> : null}
-              {c.question_for_company ? (
-                <Callout tone="accent" icon="send" title="Suggested question for the company">
-                  {c.question_for_company} <Link to={`/cases/${caseId}/questions`}>See questions</Link>
-                </Callout>
-              ) : null}
-            </div>
-          </Panel>
-
-          <EvidencePanel check={c} docs={docs.data?.items} canMark={canAct} onOpened={markOpened} />
-
-          {c.challenge ? (
-            <Panel
-              title="Challenger"
-              actions={
-                c.challenge.counted ? (
-                  <Pill tone="accent" icon="check" size="sm">
-                    Counted
-                  </Pill>
-                ) : (
-                  <Pill tone="neutral" icon="ban" size="sm">
-                    Did not count
-                  </Pill>
-                )
-              }
-            >
-              <div className="stack-sm">
-                <div className="row small">
-                  <span>Verdict:</span>
-                  <Pill tone={CHALLENGE[c.challenge.verdict].tone} size="sm">
-                    {CHALLENGE[c.challenge.verdict].label}
-                  </Pill>
-                </div>
-                <p className="small" style={{ margin: 0 }}>{c.challenge.reason}</p>
-                <p className="xsmall muted" style={{ margin: 0 }}>
-                  {c.challenge.counted ? "This verdict affected the status of the check." : "The Challenger quoted nothing that could be verified on its page, so this verdict did not affect the status."}
+          {c.status !== "error" && c.status !== "skipped" ? (
+            <div className="check-card check-found">
+              <span className="check-found-ic" aria-hidden="true">
+                <Icon name={METHOD[c.method].icon} size={16} />
+              </span>
+              <div className="check-found-body">
+                <p className="sub check-found-lead">
+                  {findingLead}
+                  {c.agent_status ? (
+                    <>
+                      {" · "}
+                      {c.agent ? `${names(c.agent)} says ` : "says "}
+                      <Pill tone={c.agent_status === "met" ? "pass" : c.agent_status === "cannot_tell" ? "neutral" : "look"} size="sm">
+                        {AGENT_STATUS[c.agent_status]}
+                      </Pill>
+                    </>
+                  ) : null}
                 </p>
-                {c.challenge.evidence.map((e) => (
-                  <EvidenceQuote key={e.anchor + e.quote} evidence={e} source={describeSource(e.anchor, docs.data?.items)} tone={c.challenge?.verdict === "disputed" ? "contradicts" : "default"} />
-                ))}
+                <p className="check-found-text">{c.summary ?? "No summary was written for this result."}</p>
+                <p className="sub check-found-hint">{METHOD[c.method].hint}</p>
               </div>
-            </Panel>
+            </div>
           ) : null}
 
-          {trace.data ? <TracePanel trace={trace.data} /> : trace.error ? <ErrorState error={trace.error} onRetry={trace.reload} /> : <SkeletonLines lines={4} />}
-        </div>
+          <div className="check-card check-law">
+            <span className="check-card-label">
+              <Icon name="book" size={15} />
+              The law it’s based on
+            </span>
+            {c.source ? (
+              <>
+                <p className="check-law-title" title={sourceDoc?.title ?? c.source.doc_id}>
+                  {sourceDoc?.title ?? c.source.doc_id}
+                  {c.source.clause ? <span className="check-law-clause"> · {/^\d/.test(c.source.clause) ? "Article " : ""}{c.source.clause}</span> : null}
+                </p>
+                {clause.data ? (
+                  <p className={`serif check-law-quote${clause.data.language === "ar" ? " ar" : ""}`} {...(clause.data.language === "ar" ? { dir: "rtl", lang: "ar" } : {})}>
+                    “{clause.data.text}”
+                  </p>
+                ) : clause.loading ? (
+                  <SkeletonLines lines={2} />
+                ) : c.source.clause ? (
+                  <p className="sub">The clause text could not be found in the pinned library version.</p>
+                ) : null}
+                <span className="check-law-status">
+                  {sourceDoc ? (
+                    <>
+                      <span className="dot" aria-hidden="true" />
+                      {LEGAL_STATUS[sourceDoc.legal_status] ?? humanize(sourceDoc.legal_status)}
+                      {" · "}
+                    </>
+                  ) : null}
+                  <span title={force.hint}>{force.label}</span>
+                </span>
+              </>
+            ) : (
+              <p className="sub">No source clause: local practice or a process rule.</p>
+            )}
+            <span className="sub">{c.may_pass_alone ? "May pass without a person." : "An agent may not pass this alone."}</span>
+          </div>
 
-        <aside className="stack cw-rail" aria-label="Actions on this check">
+          {c.confirmation || c.waiver ? (
+            <div className="check-card cd-stack">
+              {c.confirmation ? <ClearanceCard kind="Confirmation" item={c.confirmation} names={names} /> : null}
+              {c.waiver ? <ClearanceCard kind="Waiver" item={c.waiver} names={names} /> : null}
+            </div>
+          ) : null}
+
           {refusal ? <Refusal error={refusal} read={read} checkHref={(id) => `/cases/${caseId}/checks/${id}`} onReload={reloadRead} onDismiss={() => setRefusal(null)} /> : null}
 
           {!old ? (
-            <Panel title="Actions">
-              <div className="stack-sm">
-                <FingerprintNote fingerprint={read} current={stale ? c.fingerprint : null} />
-                {stale && !refusal ? (
-                  <Button size="sm" icon="refresh" onClick={reloadRead}>
-                    I read the latest version
-                  </Button>
-                ) : null}
-                {canConfirm ? (
-                  <Button variant="primary" icon="user-check" onClick={() => setDialog("confirm")}>
-                    Confirm
-                  </Button>
-                ) : null}
-                {canWaive ? (
-                  <Button icon="ban" onClick={() => setDialog("waive")}>
-                    Waive with a reason
-                  </Button>
-                ) : null}
-                {canRecheck ? (
-                  <Button icon="refresh" onClick={() => setDialog("recheck")}>
-                    {c.status === "error" ? "Re-run" : "Re-check with a comment"}
-                  </Button>
-                ) : null}
-                {canAct ? (
-                  <Button icon="message" onClick={() => setDialog("comment")}>
-                    Comment
-                  </Button>
-                ) : null}
-                {canAct && !c.evidence_opened_at && c.evidence.length ? (
-                  <p className="xsmall muted" style={{ margin: 0 }}>
-                    Evidence not opened yet. Open a quote before you confirm.
-                  </p>
-                ) : null}
-                {c.status === "running" ? <p className="xsmall muted" style={{ margin: 0 }}>Running. Actions return when it finishes.</p> : null}
-                {frozen ? <p className="xsmall muted" style={{ margin: 0 }}>This case is signed, so its checks are frozen.</p> : null}
-                {actsAs(view, "auditor") ? <p className="xsmall muted" style={{ margin: 0 }}>Read-only in the Auditor view.</p> : null}
-              </div>
-            </Panel>
+            <div className="check-call" aria-label="Your call">
+              <span className="lbl">Your call</span>
+              <FingerprintNote fingerprint={read} current={stale ? c.fingerprint : null} />
+              {stale && !refusal ? (
+                <Button size="sm" icon="refresh" onClick={reloadRead}>
+                  I read the latest version
+                </Button>
+              ) : null}
+              {canConfirm ? (
+                <Button variant="primary" icon="check" className="check-confirm" onClick={() => setDialog("confirm")}>
+                  Confirm the finding
+                </Button>
+              ) : null}
+              {canWaive || canRecheck ? (
+                <div className="check-call-pair">
+                  {canWaive ? (
+                    <Button onClick={() => setDialog("waive")}>
+                      Waive, with a reason…
+                    </Button>
+                  ) : null}
+                  {canRecheck ? (
+                    <Button onClick={() => setDialog("recheck")}>
+                      {c.status === "error" ? "Re-run…" : "Ask AI to re-check…"}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              {canAct ? (
+                <Button icon="message" onClick={() => setDialog("comment")}>
+                  Comment on this check…
+                </Button>
+              ) : null}
+              {noteQuestion ? (
+                <Link to={`/cases/${caseId}/questions`} className="check-ask">
+                  <span className="check-ask-text">
+                    <span>A question to the company is drafted for this.</span>
+                    <span className="sub clamp2">{noteQuestion}</span>
+                  </span>
+                  <span className="check-ask-go">
+                    Review <Icon name="chevron-right" size={14} />
+                  </span>
+                </Link>
+              ) : null}
+              {canAct && !c.evidence_opened_at && c.evidence.length ? <p className="sub">Evidence not opened yet. Open a quote before you confirm.</p> : null}
+              {c.status === "running" ? <p className="sub">Running. Actions return when it finishes.</p> : null}
+              {frozen ? <p className="sub">This case is signed, so its checks are frozen.</p> : null}
+              {actsAs(view, "auditor") ? <p className="sub">Read-only in the Auditor view.</p> : null}
+            </div>
           ) : null}
+        </section>
 
-          {c.confirmation || c.waiver ? (
-            <Panel title="Clearance">
-              <div className="stack">
-                {c.confirmation ? <ClearanceCard kind="Confirmation" item={c.confirmation} names={names} /> : null}
-                {c.waiver ? <ClearanceCard kind="Waiver" item={c.waiver} names={names} /> : null}
-              </div>
-            </Panel>
-          ) : null}
+        <EvidenceSection check={c} docs={docs.data?.items} canMark={canAct} onOpened={markOpened} />
+      </div>
 
-          <Panel
-            title="Threads on this check"
-            actions={
-              <ButtonLink size="sm" variant="ghost" to={`/cases/${caseId}/threads`}>
-                All threads
-              </ButtonLink>
-            }
-          >
-            {onThis.length ? (
-              <div className="stack-sm small">
-                {openThreads.length ? <p className="strong" style={{ margin: 0 }}>{openThreads.length} open. Open threads block promotion.</p> : null}
-                {onThis.map((t) => (
-                  <div key={t.id} className="row">
-                    <Pill tone={t.status === "open" ? "look" : "neutral"} icon={t.status === "open" ? "message" : "check"} size="sm">
-                      {t.status === "open" ? "Open" : "Resolved"}
-                    </Pill>
-                    <span className="cw-clip">{t.comments.at(-1)?.text.slice(0, 80)}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="small muted" style={{ margin: 0 }}>No comments on this check.</p>
-            )}
-          </Panel>
-        </aside>
+      <div className="check-more">
+        {c.extracted.length ? (
+          <section className="card cd-card" aria-label="Typed extraction">
+            <h2 className="cd-title">Typed extraction</h2>
+            <table className="cd-table">
+              <thead>
+                <tr>
+                  <th scope="col">Value</th>
+                  <th scope="col">Extracted</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Where</th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.extracted.map((f) => {
+                  const shownValue = `${f.value ?? "None"}${f.unit && f.value && !f.value.includes(f.unit) ? ` ${f.unit}` : ""}`;
+                  const ar = f.value ? isArabic(f.value) : false;
+                  return (
+                    <tr key={f.key}>
+                      <td>
+                        <code className="sub">{f.key}</code>
+                      </td>
+                      <td>
+                        <strong className={ar ? "ar" : undefined} {...(ar ? { dir: "rtl", lang: "ar" } : {})}>
+                          {shownValue}
+                        </strong>
+                      </td>
+                      <td>{humanize(f.status)}</td>
+                      <td className="sub">{f.evidence[0] ? describeSource(f.evidence[0].anchor, docs.data?.items) : "None"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        {c.rule_outcome ? <RuleBlock rule={c.rule_outcome} /> : null}
+
+        {c.challenge ? (
+          <section className="card cd-card" aria-label="Challenger">
+            <div className="cd-head">
+              <h2 className="cd-title">Challenger</h2>
+              {c.challenge.counted ? (
+                <Pill tone="accent" size="sm">
+                  Counted
+                </Pill>
+              ) : (
+                <Pill tone="neutral" size="sm">
+                  Did not count
+                </Pill>
+              )}
+            </div>
+            <p className="cd-text">
+              Verdict{" "}
+              <Pill tone={CHALLENGE[c.challenge.verdict].tone} size="sm">
+                {CHALLENGE[c.challenge.verdict].label}
+              </Pill>
+            </p>
+            <p className="cd-text">{c.challenge.reason}</p>
+            <p className="sub">{c.challenge.counted ? "This verdict affected the status of the check." : "The Challenger quoted nothing that could be verified on its page, so this verdict did not affect the status."}</p>
+            {c.challenge.evidence.map((e) => (
+              <EvidenceQuote key={e.anchor + e.quote} evidence={e} source={describeSource(e.anchor, docs.data?.items)} tone={c.challenge?.verdict === "disputed" ? "contradicts" : "default"} />
+            ))}
+          </section>
+        ) : null}
+
+        <section className="card cd-card" aria-label="Threads on this check">
+          <div className="cd-head">
+            <h2 className="cd-title">Threads on this check</h2>
+            <ButtonLink size="sm" variant="ghost" to={`/cases/${caseId}/threads`}>
+              All threads
+            </ButtonLink>
+          </div>
+          {onThis.length ? (
+            <div className="cd-threads">
+              {openThreads.length ? <p className="cd-text strong">{openThreads.length} open. Open threads block promotion.</p> : null}
+              {onThis.map((t) => (
+                <div key={t.id} className="cd-thread">
+                  <Pill tone={t.status === "open" ? "look" : "neutral"} size="sm">
+                    {t.status === "open" ? "Open" : "Resolved"}
+                  </Pill>
+                  <span className="truncate" title={t.comments.at(-1)?.text}>
+                    {t.comments.at(-1)?.text}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="cd-text muted">No comments on this check.</p>
+          )}
+        </section>
+
+        {trace.data ? <TracePanel trace={trace.data} /> : trace.error ? <ErrorState error={trace.error} onRetry={trace.reload} /> : <SkeletonLines lines={4} />}
       </div>
 
       <ActionDialog

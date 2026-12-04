@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PharmAlign · Evidence</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+
+body{margin:0;background:#F7F7F4}
+*{box-sizing:border-box}
+a{color:#0B6B5C;text-decoration:none}a:hover{color:#08544A}
+.pa{font-family:'Inter',system-ui,sans-serif;color:#10201C;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+.ar{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
+.card{background:#FFFFFF;border:1px solid #E7E6E1;border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;white-space:nowrap}
+.btn-primary{background:#0B6B5C;color:#FFFFFF;border:1px solid #0B6B5C}.btn-primary:hover{background:#08544A;color:#FFFFFF}
+.btn-ghost{background:#FFFFFF;color:#10201C;border:1px solid #E1E0DA}.btn-ghost:hover{border-color:#BDBCB5;color:#10201C}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.nav a{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;color:#4D5A56;font-size:14px;transition:background .2s,color .2s}
+.nav a:hover{background:#EEEEE9;color:#10201C}
+.nav a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.06),0 0 0 1px #E7E6E1}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.seg{display:inline-flex;background:#EFEFEA;border-radius:12px;padding:4px;gap:2px}
+.seg a{height:34px;padding:0 14px;border-radius:9px;display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4D5A56;transition:background .2s,color .2s}
+.seg a:hover{color:#10201C}
+.seg a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.08)}
+.row{transition:background .2s}
+.qrow{display:grid;grid-template-columns:10px minmax(0,1fr) 168px 150px 120px 30px;column-gap:20px;align-items:center}
+.qrow:last-child{border-bottom:none!important}.row:hover{background:#FAFAF7}
+.stage{transition:background .2s}.stage:hover{background:#FAFAF7}
+
+/* ===== App shell: one scroll region per pane (build rule 1) ===== */
+html,body{height:100%}
+body{overflow:hidden}
+.tnum,.qrow,.stage{font-variant-numeric:tabular-nums}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:64px minmax(0,1fr);grid-template-columns:232px minmax(0,1fr);grid-template-areas:"top top" "nav main";background:#F7F7F4;overflow:hidden}
+.topbar{grid-area:top;height:64px;display:flex;align-items:center;gap:20px;padding:0 24px;background:#FFFFFF;border-bottom:1px solid #E7E6E1;min-width:0;white-space:nowrap}
+.sidenav{grid-area:nav;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 16px;display:flex;flex-direction:column;gap:22px;scrollbar-width:none}
+.sidenav::-webkit-scrollbar{display:none}
+.main{grid-area:main;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#D6D5CF transparent;padding:32px 40px 56px}
+.main::-webkit-scrollbar{width:10px}.main::-webkit-scrollbar-thumb{background:#D6D5CF;border-radius:999px;border:3px solid #F7F7F4}
+.truncate{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nowrap{white-space:nowrap}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #0B6B5C;outline-offset:2px}
+input,textarea{font:inherit}
+
+.tabs a{display:flex;align-items:center;gap:6px;height:44px;padding:0 2px;color:#4D5A56;font-size:14px;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.tabs a:hover{color:#10201C}
+.tabs a.on{color:#10201C;font-weight:600;border-bottom-color:#0B6B5C}
+.count{font-size:11.5px;font-weight:600;color:#4D5A56;background:#EEEEE9;border-radius:999px;padding:1px 7px}
+.btn-sm{height:36px;padding:0 14px;font-size:13.5px;border-radius:10px}
+.btn-text{background:transparent;border:1px solid transparent;color:#4D5A56}.btn-text:hover{background:#F4F4F0;color:#10201C}
+.tbl{display:flex;flex-direction:column}
+.tr{display:grid;column-gap:20px;align-items:center;padding:14px 24px;border-bottom:1px solid #EFEEE9;color:#10201C;font-variant-numeric:tabular-nums;transition:background .2s}
+.tr:last-child{border-bottom:none}
+a.tr:hover,.tr.hov:hover{background:#FAFAF7}
+.th{padding:11px 24px;background:#FBFAF7;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.sub{font-size:13px;color:#6B7672}
+.ic{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.field{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border:1px solid #E1E0DA;border-radius:12px;background:#FFFFFF;color:#6B7672;min-width:0}
+.field input{border:none;outline:none;background:transparent;color:#10201C;font-size:14px;width:100%;min-width:0}
+textarea.ta{font-size:14px;color:#10201C;border:1px solid #E1E0DA;border-radius:12px;padding:12px 14px;resize:none;width:100%;background:#FFFFFF;field-sizing:content;min-height:72px;max-height:168px;overflow-y:auto;line-height:1.5}
+.kv{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 16px;font-size:14px;margin:0}
+.kv dt{color:#6B7672}.kv dd{margin:0;min-width:0}
+.stat{display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-right:1px solid #EFEEE9;font-variant-numeric:tabular-nums}
+.stat:last-child{border-right:none}
+.stat .serif{font-size:38px;line-height:1}
+.filter{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:999px;border:1px solid #E1E0DA;background:#FFFFFF;font-size:13px;color:#4D5A56;white-space:nowrap;transition:border-color .2s,background .2s}
+.filter:hover{border-color:#BDBCB5}
+.filter.on{background:#10201C;border-color:#10201C;color:#FFFFFF}
+nav.dense{gap:14px!important;padding-top:20px!important}
+nav.dense a{height:34px}
+mark.hl{background:#FFF0B3;color:#10201C;border-radius:4px;padding:0 4px;box-shadow:inset 0 -2px 0 #E7C55A}
+
+</style>
+</helmet>
+<div class="pa app">
+
+  <header class="topbar">
+    <a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;color:#10201C">
+      <span style="width:32px;height:32px;border-radius:9px;background:#0B6B5C;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h10"></path><path d="M9 12h10"></path><path d="M5 16h10"></path></svg>
+      </span>
+      <span style="font-weight:600;font-size:16px;letter-spacing:-0.01em">PharmAlign</span>
+    </a>
+    <span style="display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4D5A56;padding-left:16px;border-left:1px solid #E7E6E1;height:24px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+      United Arab Emirates
+    </span>
+    <a href="Ask.dc.html" class="btn" style="flex:0 1 420px;margin:0 auto;height:40px;justify-content:space-between;background:#F4F4F0;border:1px solid #ECEBE6;color:#6B7672;font-weight:400">
+      <span style="display:flex;align-items:center;gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Ask about a case or the law</span>
+      <span class="mono" style="color:#6B7672;border:1px solid #E1E0DA;border-radius:6px;padding:1px 6px;background:#FFFFFF">⌘K</span>
+    </a>
+    <span class="chip" style="background:#F4F4F0;color:#4D5A56">Synthetic data</span>
+    <button type="button" aria-label="Notifications, 10 unread" style="position:relative;width:40px;height:40px;border:none;background:transparent;border-radius:10px;cursor:pointer;color:#4D5A56;display:flex;align-items:center;justify-content:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+      <span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:#B3261E;border:2px solid #FFFFFF"></span>
+    </button>
+    <button type="button" style="display:flex;align-items:center;gap:10px;border:none;background:transparent;cursor:pointer;font:inherit;padding:4px 6px;border-radius:10px">
+      <span style="width:34px;height:34px;border-radius:50%;background:#EAF3F0;color:#0B6B5C;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">AM</span>
+      <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.2"><span style="font-size:14px;font-weight:600;color:#10201C">Alex Morgan</span><span style="font-size:12px;color:#6B7672">Case Officer</span></span>
+    </button>
+  </header>
+
+  <div style="display:contents">
+    <nav class="nav sidenav" aria-label="Main">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Review</span>
+        <a href="Main.dc.html" class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5"></path><path d="M5 5h14l2 8v6H3v-6z"></path></svg><span class="truncate">Cases</span></a>
+        <a href="Spot.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg><span class="truncate">Spot checks</span></a>
+        <a href="Decisions.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M14 4l6 6-9 9H5v-6z"></path></svg><span class="truncate">Decisions</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Knowledge</span>
+        <a href="Library.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"></path><path d="M8 7h7"></path></svg><span class="truncate">Library</span></a>
+        <a href="Search.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><span class="truncate">Search</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Foreign watch</span>
+        <a href="Notices.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><path d="M12 12l6-6"></path></svg><span class="truncate">Notices</span></a>
+        <a href="Matches.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"></path><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"></path></svg><span class="truncate">Matches</span></a>
+        <a href="Incidents.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg><span class="truncate">Incidents</span></a>
+        <a href="Coverage.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"></path></svg><span class="truncate">Coverage</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Inbox</span>
+        <a href="Inbox.dc.html" style="justify-content:space-between"><span style="display:flex;align-items:center;gap:12px;min-width:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="truncate">Notifications</span></span><span style="font-size:12px;font-weight:600;color:#B3261E">10</span></a>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <nav aria-label="Breadcrumb" style="font-size:13.5px;color:#6B7672;display:flex;gap:8px;align-items:center"><a href="Main.dc.html" style="color:#6B7672">Cases</a><span aria-hidden="true">/</span><a href="Case.dc.html" style="color:#6B7672">Amoxiclav 625 mg</a><span aria-hidden="true">/</span><span style="color:#10201C">Evidence</span></nav>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px">
+            <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+              <h1 class="serif truncate" style="margin:0;font-size:32px;line-height:1.15">Amoxiclav 625 mg film-coated tablets</h1>
+              <p style="margin:0;font-size:14px;color:#4D5A56;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px"><span class="chip" style="background:#EAF3F0;color:#0A5A4D"><span class="dot" style="background:#0B6B5C"></span>In review</span><span>Example Pharma</span><span class="mono">CASE-1042</span><span>Day 13</span><span style="color:#B3261E;font-weight:600">11 days overdue</span></p>
+            </div>
+            <div style="display:flex;gap:10px"><a href="Ask.dc.html" class="btn btn-ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Ask about this case</a><a href="Promote.dc.html" class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Promote</a></div>
+          </div>
+          <nav class="tabs" aria-label="Case sections" style="display:flex;gap:28px;border-bottom:1px solid #E7E6E1"><a href="Case.dc.html">Overview</a><a href="Checks.dc.html">Checks <span class="count">3</span></a><a href="Evidence.dc.html" class="on">Evidence</a><a href="Threads.dc.html">Review threads <span class="count">1</span></a><a href="Questions.dc.html">Questions <span class="count">4</span></a><a href="Timeline.dc.html">Timeline</a></nav>
+        </div>
+        <div style="display:grid;grid-template-columns:300px minmax(0,1fr) 300px;gap:20px;align-items:start">
+          <section class="card" style="overflow:hidden;position:sticky;top:0">
+            <div style="padding:14px 16px;border-bottom:1px solid #EFEEE9;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600;font-size:14px">12 files</span><span class="sub">cited</span></div>
+            <div class="tbl"><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">cover-letter.pdf</span><span class="sub" style="font-size:12px">Module 1.0 · 3 pages</span></span>
+              
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">application-form.pdf</span><span class="sub" style="font-size:12px">Module 1.2 · 12 pages</span></span>
+              
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">fee-receipt.pdf</span><span class="sub" style="font-size:12px">Module 1.2 · 1 page</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">establishment-licence.pdf</span><span class="sub" style="font-size:12px">Module 1.2 · 2 pages</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;background:#EAF3F0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:600">leaflet-en.pdf</span><span class="sub" style="font-size:12px">Module 1.3 · 4 pages</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">leaflet-ar.pdf</span><span class="sub" style="font-size:12px">Module 1.3 · 4 pages · Arabic</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">pv-system-summary.pdf</span><span class="sub" style="font-size:12px">Module 1.8 · 9 pages</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">reference-approval.pdf</span><span class="sub" style="font-size:12px">Module 1.10 · 6 pages</span></span>
+              <span class="count">1</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">quality-overall-summary.pdf</span><span class="sub" style="font-size:12px">Module 2.3 · 38 pages</span></span>
+              
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">manufacture.pdf</span><span class="sub" style="font-size:12px">Module 3.2.P.3 · 22 pages</span></span>
+              
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">stability.pdf</span><span class="sub" style="font-size:12px">Module 3.2.P.8 · 64 pages</span></span>
+              <span class="count">2</span>
+            </a><a href="Evidence.dc.html" class="tr" style="grid-template-columns:18px minmax(0,1fr) auto;padding:11px 16px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7672" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+              <span style="min-width:0;display:flex;flex-direction:column"><span class="truncate" style="font-size:13.5px;font-weight:500">stability-addendum.pdf</span><span class="sub" style="font-size:12px">Module 3.2.P.8 · 8 pages</span></span>
+              <span class="count">1</span>
+            </a></div>
+          </section>
+          <section style="min-width:0;background:#EFEFEA;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
+              <span style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>leaflet-en.pdf</span>
+              <span style="display:flex;align-items:center;gap:6px;font-size:13px;color:#4D5A56">
+                <a href="Evidence.dc.html" class="btn btn-ghost btn-sm" aria-label="Previous page" style="width:36px;padding:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(180deg)"><path d="M9 6l6 6-6 6"></path></svg></a>
+                <span class="nowrap" style="padding:0 6px">Page 3 of 4</span>
+                <a href="Evidence.dc.html" class="btn btn-ghost btn-sm" aria-label="Next page" style="width:36px;padding:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+              </span>
+            </div>
+            <article style="background:#FFFFFF;border-radius:8px;box-shadow:0 1px 2px rgba(16,32,28,.06),0 12px 32px -14px rgba(16,32,28,.16);padding:36px 40px;display:flex;flex-direction:column;gap:14px;min-height:520px">
+              <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6B7672">Page 3 · as stored</span>
+              <h2 style="margin:0;font-size:17px;font-weight:600">3. How to take this medicine</h2>
+              <p style="margin:0;font-size:15.5px;line-height:1.75;color:#4D5A56">Always take this medicine exactly as your doctor or pharmacist has told you.</p>
+              <p style="margin:0;font-size:15.5px;line-height:1.75;color:#4D5A56"><mark class="hl">Adults and children weighing 40 kg or more: one tablet of 500 mg twice daily.</mark></p>
+              <p style="margin:0;font-size:15.5px;line-height:1.75;color:#4D5A56">Swallow the tablet whole with a glass of water at the start of a meal.</p>
+            </article>
+          </section>
+          <aside class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0">
+            <span style="font-weight:600;font-size:14px">Cited on this page</span>
+            <a href="Check.dc.html" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px;border:1px solid #E7E6E1;color:#10201C">
+              <span style="display:flex;justify-content:space-between;align-items:center"><span class="chip" style="background:#EAF3F0;color:#0A5A4D"><span class="dot" style="background:#0B6B5C"></span>Person confirms</span><span class="mono" style="color:#6B7672">LBL-02</span></span>
+              <span style="font-size:14px;font-weight:600">Leaflet dose in every language</span>
+              <span class="serif" style="font-size:16px;line-height:1.45;color:#4D5A56">“Adults and children weighing 40 kg or more: one tablet of 500 mg twice daily.”</span>
+            </a>
+            <p class="sub" style="margin:0">Opening a check’s evidence is recorded, so the case shows who read it.</p>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

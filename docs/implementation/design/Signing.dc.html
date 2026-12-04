@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PharmAlign · Sign CASE-1044</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F7F4}
+*{box-sizing:border-box}
+a{color:#0B6B5C;text-decoration:none}a:hover{color:#08544A}
+.pa{font-family:'Inter',system-ui,sans-serif;color:#10201C;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+.card{background:#FFFFFF;border:1px solid #E7E6E1;border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s;white-space:nowrap}
+.btn-primary{background:#0B6B5C;color:#FFFFFF;border:1px solid #0B6B5C}.btn-primary:hover{background:#08544A;color:#FFFFFF}
+.btn-ghost{background:#FFFFFF;color:#10201C;border:1px solid #E1E0DA}.btn-ghost:hover{border-color:#BDBCB5;color:#10201C}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.nav a{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;color:#4D5A56;font-size:14px;transition:background .2s,color .2s}
+.nav a:hover{background:#EEEEE9;color:#10201C}
+.nav a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.06),0 0 0 1px #E7E6E1}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6B7672}
+.opt{transition:border-color .2s,background .2s}.opt:hover{border-color:#BDBCB5}
+.seg{display:flex;background:#EFEFEA;border-radius:12px;padding:4px;gap:2px}
+.seg a{flex:1;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13.5px;color:#4D5A56;transition:background .2s,color .2s}
+.seg a.on{background:#FFFFFF;color:#10201C;font-weight:600;box-shadow:0 1px 2px rgba(16,32,28,.08)}
+textarea{font:inherit;font-size:14px;color:#10201C;border:1px solid #E1E0DA;border-radius:12px;padding:12px 14px;resize:none;width:100%;field-sizing:content;min-height:64px;max-height:168px;overflow-y:auto;line-height:1.5;background:#FFFFFF;transition:border-color .2s}
+textarea:focus{outline:none;border-color:#0B6B5C}
+
+/* ===== App shell: one scroll region per pane (build rule 1) ===== */
+html,body{height:100%}
+body{overflow:hidden}
+.tnum,.qrow,.stage{font-variant-numeric:tabular-nums}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:64px minmax(0,1fr);grid-template-columns:232px minmax(0,1fr);grid-template-areas:"top top" "nav main";background:#F7F7F4;overflow:hidden}
+.topbar{grid-area:top;height:64px;display:flex;align-items:center;gap:20px;padding:0 24px;background:#FFFFFF;border-bottom:1px solid #E7E6E1;min-width:0;white-space:nowrap}
+.sidenav{grid-area:nav;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 16px;display:flex;flex-direction:column;gap:22px;scrollbar-width:none}
+.sidenav::-webkit-scrollbar{display:none}
+.main{grid-area:main;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#D6D5CF transparent;padding:32px 40px 56px}
+.main::-webkit-scrollbar{width:10px}.main::-webkit-scrollbar-thumb{background:#D6D5CF;border-radius:999px;border:3px solid #F7F7F4}
+.truncate{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nowrap{white-space:nowrap}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #0B6B5C;outline-offset:2px}
+input,textarea{font:inherit}
+/* Decision panel: sticky, own body scroll only if it can't fit, footer always visible (build rule 3) */
+.dpanel{position:sticky;top:0;max-height:calc(100dvh - 64px - 88px);display:flex;flex-direction:column;background:#FFFFFF;border:1px solid #E7E6E1;border-radius:20px;box-shadow:0 18px 40px -24px rgba(16,32,28,.22);overflow:hidden;min-width:0}
+.dpanel-body{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:16px 24px;display:flex;flex-direction:column;gap:14px}
+.dpanel-foot{flex:none;border-top:1px solid #EFEEE9;padding:16px 24px 20px;display:flex;flex-direction:column;gap:12px;background:#FFFFFF}
+</style>
+</helmet>
+<div class="pa app">
+
+  <header class="topbar">
+    <a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;color:#10201C">
+      <span style="width:32px;height:32px;border-radius:9px;background:#0B6B5C;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h10"></path><path d="M9 12h10"></path><path d="M5 16h10"></path></svg>
+      </span>
+      <span style="font-weight:600;font-size:16px;letter-spacing:-0.01em">PharmAlign</span>
+    </a>
+    <span style="display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4D5A56;padding-left:16px;border-left:1px solid #E7E6E1;height:24px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+      United Arab Emirates
+    </span>
+    <a href="Ask.dc.html" class="btn" style="flex:0 1 420px;margin:0 auto;height:40px;justify-content:space-between;background:#F4F4F0;border:1px solid #ECEBE6;color:#6B7672;font-weight:400">
+      <span style="display:flex;align-items:center;gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Ask about a case or the law</span>
+      <span class="mono" style="color:#6B7672;border:1px solid #E1E0DA;border-radius:6px;padding:1px 6px;background:#FFFFFF">⌘K</span>
+    </a>
+    <span class="chip" style="background:#F4F4F0;color:#4D5A56">Synthetic data</span>
+    <button type="button" aria-label="Notifications" style="position:relative;width:40px;height:40px;border:none;background:transparent;border-radius:10px;cursor:pointer;color:#4D5A56;display:flex;align-items:center;justify-content:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+    </button>
+    <button type="button" style="display:flex;align-items:center;gap:10px;border:none;background:transparent;cursor:pointer;font:inherit;padding:4px 6px;border-radius:10px">
+      <span style="width:34px;height:34px;border-radius:50%;background:#FBF1E4;color:#7A4506;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">NR</span>
+      <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.2"><span style="font-size:14px;font-weight:600;color:#10201C">Noor Rahman</span><span style="font-size:12px;color:#6B7672">Decision Maker</span></span>
+    </button>
+  </header>
+
+  <div style="display:contents">
+    <nav class="nav sidenav" aria-label="Main">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Review</span>
+        <a href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5"></path><path d="M5 5h14l2 8v6H3v-6z"></path></svg><span class="truncate">Cases</span></a>
+        <a href="Signing.dc.html" class="on" style="justify-content:space-between"><span style="display:flex;align-items:center;gap:12px;min-width:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M14 4l6 6-9 9H5v-6z"></path></svg><span class="truncate">To be signed</span></span><span style="font-size:12px;font-weight:600;color:#7A4506">3</span></a>
+        <a href="Decisions.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg><span class="truncate">Signed decisions</span></a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span class="lbl" style="padding:0 12px 6px">Knowledge</span>
+        <a href="Library.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z"></path><path d="M8 7h7"></path></svg><span class="truncate">Library</span></a>
+        <a href="Search.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><span class="truncate">Search</span></a>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div style="max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:24px">
+        <nav aria-label="Breadcrumb" style="font-size:13.5px;color:#6B7672;display:flex;gap:8px;align-items:center">
+          <a href="Signing.dc.html" style="color:#6B7672">To be signed</a><span aria-hidden="true">/</span><span class="mono" style="color:#10201C">CASE-1044</span>
+        </nav>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start">
+
+          <!-- Package -->
+          <article style="min-width:0;background:#FFFFFF;border:1px solid #E7E6E1;border-radius:20px;padding:40px 44px;display:flex;flex-direction:column;gap:26px">
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="lbl">Decision package</span>
+                <span class="chip" style="background:#F4F4F0;color:#4D5A56">Legal effect: demonstration only</span>
+              </div>
+              <h1 class="serif" style="margin:0;font-size:46px;line-height:1.08">Grant a marketing authorisation for 5 years.</h1>
+              <p style="margin:0;font-size:16px;color:#4D5A56">Metformin 500 mg prolonged-release tablets · Bluegate Pharma</p>
+            </div>
+
+            <div style="display:flex;gap:16px;align-items:center;padding:18px 20px;border-radius:14px;background:#FBFAF7;border:1px solid #EFEEE9;flex-wrap:wrap">
+              <span style="display:flex;">
+                <span style="width:34px;height:34px;border-radius:50%;background:#EAF3F0;color:#0B6B5C;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"></path></svg>
+                </span>
+                <span style="width:34px;height:34px;border-radius:50%;background:#F4F4F0;color:#4D5A56;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;border:2px solid #FFFFFF;margin-left:-8px">CT</span>
+              </span>
+              <p style="margin:0;font-size:14.5px;flex:1;min-width:220px">Recommended by the AI <span style="color:#6B7672">(version 2)</span> and reviewed by <span style="font-weight:600">Chris Tan</span>, Case Officer.</p>
+            </div>
+
+            <section aria-labelledby="checked" style="display:flex;flex-direction:column;gap:14px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <h2 id="checked" style="margin:0;font-size:15px;font-weight:600">What was checked</h2>
+                <span style="font-size:13px;color:#175E3A;font-weight:500">7 passed · 1 waived</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">
+                <sc-for list="{{checks}}" as="c" hint-placeholder-count="8">
+                  <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:{{c.bg}};border:1px solid {{c.border}}">
+                    <span style="flex:none;width:22px;height:22px;border-radius:50%;background:{{c.icBg}};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">{{c.ic}}</span>
+                    <span style="display:flex;flex-direction:column;line-height:1.3;min-width:0">
+                      <span style="font-size:13.5px;font-weight:500">{{c.name}}</span>
+                      <span style="font-size:12px;color:{{c.sub}}">{{c.note}}</span>
+                    </span>
+                  </div>
+                </sc-for>
+              </div>
+            </section>
+
+            <div style="display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-radius:14px;background:#FBF1E4">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A15C07" stroke-width="1.9" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 4l-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0z"></path></svg>
+              <p style="margin:0;font-size:14px;color:#7A4506"><span style="font-weight:600">Reference Agency B’s feed is unhealthy.</span> Its latest status for this product couldn’t be confirmed today.</p>
+            </div>
+          </article>
+
+          <!-- Decision panel -->
+          <aside aria-labelledby="yd" class="dpanel">
+            <h2 id="yd" class="serif" style="margin:0;padding:22px 24px 0;font-size:26px;line-height:1.1">Your decision</h2>
+            <div class="dpanel-body">
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:13px;color:#4D5A56">Decision</span>
+              <div class="seg" role="radiogroup" aria-label="Decision"><a href="Signing.dc.html" class="on" role="radio" aria-checked="true">Grant</a><a href="Signing.dc.html" role="radio" aria-checked="false">Refuse</a><a href="Signing.dc.html" role="radio" aria-checked="false">Close</a></div>
+              <span style="font-size:12.5px;color:#0A5A4D">Grant is what the AI recommended.</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:13px;color:#4D5A56">The recommendation</span>
+              <div class="seg"><a href="Signing.dc.html" class="on">Accept</a><a href="Signing.dc.html">Override</a></div>
+            </div>
+
+            <label style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:13px;color:#4D5A56">Reason</span>
+              <textarea rows="2">All checks passed; the label waiver covers punctuation only.</textarea>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:8px">
+              <span style="font-size:13px;color:#4D5A56">Conditions <span style="color:#9AA39F">(optional)</span></span>
+              <textarea rows="1" placeholder="Add a condition of the authorisation" style="min-height:46px"></textarea>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#FBF1E4">
+              <span style="font-size:13px;color:#7A4506;font-weight:600">Why sign while Agency B can’t be read?</span>
+              <textarea rows="2" style="border-color:#F0DCC0">Agency A’s approval is verified and current; Agency B is not relied on.</textarea>
+            </label>
+
+            </div>
+            <div class="dpanel-foot">
+            <div style="display:flex;align-items:center;gap:10px;font-size:13.5px;color:#175E3A">
+              <span style="width:22px;height:22px;border-radius:50%;background:#1E7A4C;color:#FFFFFF;display:flex;align-items:center;justify-content:center">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span>
+              With that reason, every safety rule passes.
+            </div>
+
+            <a href="Signing.dc.html" class="btn btn-primary" style="height:52px;font-size:16px;border-radius:14px">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M14 4l6 6-9 9H5v-6z"></path></svg>
+              Sign: Grant</a>
+            <p style="margin:0;font-size:12.5px;color:#6B7672;text-align:center">Your name, the time and your reason are recorded.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pass = (name, note) => ({ name, note, ic: '✓', icBg: '#1E7A4C', bg: '#FFFFFF', border: '#EFEEE9', sub: '#6B7672' });
+    const waived = (name, note) => ({ name, note, ic: '–', icBg: '#C77A0E', bg: '#FFFBF5', border: '#F0DCC0', sub: '#7A4506' });
+    return {
+      checks: [
+        pass('Licence holder', 'Named and valid'),
+        pass('Safety contact', 'QPPV named'),
+        pass('Stability', '30 °C / 65% RH'),
+        pass('Reliance', 'Reference verified'),
+        pass('Same as reference', 'Confirmed by a person'),
+        pass('Manufacturing', 'GMP certificate valid'),
+        pass('Bioequivalence', 'Within limits'),
+        waived('Leaflet text', 'Waived: punctuation only')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,19 +1,20 @@
 // Document library: every public document, filtered by shelf, slot, review status,
 // legal status and due-for-check, with clear flags.
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { toProblem } from "../../api/errors";
 import type { Adoption, Document, LegalStatus, Slot } from "../../api/types";
-import { Button, Callout, EmptyState, ErrorState, Field, FillFromJson, Modal, PageHeader, Panel, Pill, PrototypeNotice, Select, Table, TextInput, Checkbox, useToast } from "../../components";
+import { Button, Callout, EmptyState, ErrorState, Field, FillFromJson, Icon, Modal, PageHeader, PrototypeNotice, Select, Skeleton, TextInput, Checkbox, useToast } from "../../components";
 import { useSession } from "../../app/session";
 import { useApi, useMutation } from "../../hooks/useApi";
 import { formatDate } from "../../lib/format";
 import { humanize } from "../../lib/labels";
 import { pickFields, type FieldMap } from "../../lib/fillJson";
-import { DOC_TYPE_LABEL, LEGAL_LABEL, LegalPill, Metric, REVIEW_LABEL, ReviewPill } from "./shared";
+import { DOC_TYPE_LABEL, LEGAL_LABEL, LegalPill, REVIEW_LABEL, ReviewPill } from "./shared";
 import { actsAs } from "../../lib/roles";
 import { documentCategory, LibraryOverview } from "./LibraryOverview";
+import "./library.css";
 
 const REVIEW_STATUSES = ["unreviewed", "approved", "approved_with_notes", "rejected", "needs_update"] as const;
 const PAGE = 40;
@@ -250,8 +251,23 @@ async function loadAll(workspaceId: string): Promise<Row[]> {
   });
 }
 
+function SourceLine({ r, admin }: { r: Row; admin: boolean }) {
+  const base = `${r.doc.issuer} · ${DOC_TYPE_LABEL(r.doc.doc_type)} · ${r.doc.language.toUpperCase()}`;
+  // TODO(api): a one-line description per document (e.g. "Medical products, the pharmacy profession…") and "Replaced on <date>" — see docs/implementation/BACKEND_GAPS.md
+  const flags = admin ? r.flags.filter((f) => f.tone !== "neutral") : [];
+  if (!flags.length) return <span className="truncate" title={base}>{base}</span>;
+  const title = flags.map((f) => `${f.label}: ${f.title}`).join(" ");
+  return (
+    <span className="truncate" title={`${base}. ${title}`}>
+      {base} ·{" "}
+      {flags.map((f, i) => (
+        <span key={f.key} className={f.tone === "held" ? "lib-flag-held" : "lib-flag-look"}>{i ? ", " : ""}{f.label}</span>
+      ))}
+    </span>
+  );
+}
+
 export default function LibraryPage() {
-  const nav = useNavigate();
   const { workspace, view } = useSession();
   const canManage = actsAs(view, "platform_admin");
   const wsId = workspace?.id ?? "ws-ae";
@@ -291,7 +307,8 @@ export default function LibraryPage() {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const cur = Math.min(page, pages - 1);
   const shown = rows.slice(cur * PAGE, cur * PAGE + PAGE);
-  const filtered = Boolean(q || category || shelf || slot || review || legal || due || flaggedOnly);
+  const moreActive = Boolean(shelf || slot || review || due || flaggedOnly);
+  const filtered = Boolean(q || category || legal || moreActive);
   const clear = () => {
     setQ("");
     setCategory("");
@@ -309,11 +326,20 @@ export default function LibraryPage() {
   };
 
   const all = data ?? [];
+  const country = workspace?.name ?? "the active country";
+  // Officers read where a document comes from; the admin manages shelf, review and checks.
+  const cols = canManage ? "minmax(0, 1fr) 84px 110px 140px 150px 130px 20px" : "minmax(0, 1fr) 84px 160px 140px 20px";
+  const count = (n: number) => (data ? n : "…");
+
   return (
-    <div className="stack">
+    <div className="lib-page">
       <PageHeader
-        title="Document library"
-        subtitle="The public laws and guidance the AI agents rely on. Company application files are never stored here."
+        title={canManage ? "Document library" : "What the agents know"}
+        subtitle={
+          canManage
+            ? "The public laws and guidance the agents rely on. Company application files are never stored here."
+            : "Every AI finding quotes a passage from these public documents, word for word, with its legal status. Company files are never stored here."
+        }
         actions={
           canManage ? (
             <Button variant="primary" icon="plus" onClick={() => setRegisterOpen(true)}>
@@ -323,126 +349,120 @@ export default function LibraryPage() {
         }
       />
       <RegisterDocumentModal open={registerOpen} onClose={() => setRegisterOpen(false)} />
-      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} />
-      <details className="lo-upkeep">
-        <summary>Library upkeep: reviews, checks and rights</summary>
-        <div className="adm-metrics">
-          <Metric label="Awaiting review" value={data ? all.filter((r) => r.review === "unreviewed").length : "..."} tone="look" note="Agents never see these" />
-          <Metric label="Due for a check" value={data ? all.filter((r) => r.due).length : "..."} tone="look" />
-          <Metric label="Need replacing" value={data ? all.filter((r) => r.flags.some((f) => f.key === "nonofficial" || f.key === "badcopy" || f.key === "superseded")).length : "..."} tone="held" note="Unofficial, bad copy or superseded" />
-          <Metric label="Rights unknown" value={data ? all.filter((r) => r.doc.sharing_rights === "unknown").length : "..."} />
-        </div>
-      </details>
+      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} country={country} />
+      {/* TODO(api): "Recently used by agents" (last cited documents) has no endpoint, so the list is left out — see docs/implementation/BACKEND_GAPS.md */}
+
+      {canManage ? (
+        <details className="lib-upkeep">
+          <summary>Library upkeep: reviews, checks and rights</summary>
+          <div className="card stats">
+            <div className="stat"><span className="stat-value" style={{ color: "var(--look-ink)" }}>{count(all.filter((r) => r.review === "unreviewed").length)}</span><span className="stat-label">Awaiting review. Agents never see these.</span></div>
+            <div className="stat"><span className="stat-value">{count(all.filter((r) => r.due).length)}</span><span className="stat-label">Due for a check</span></div>
+            <div className="stat"><span className="stat-value" style={{ color: "var(--held)" }}>{count(all.filter((r) => r.flags.some((f) => f.key === "nonofficial" || f.key === "badcopy" || f.key === "superseded")).length)}</span><span className="stat-label">Need replacing: unofficial, bad copy or superseded</span></div>
+            <div className="stat"><span className="stat-value">{count(all.filter((r) => r.doc.sharing_rights === "unknown").length)}</span><span className="stat-label">Rights unknown</span></div>
+          </div>
+        </details>
+      ) : null}
       <PrototypeNotice />
 
-      <Panel padded>
-        <form className="adm-toolbar" role="search" aria-label="Filter documents" onSubmit={(e) => e.preventDefault()}>
-          <Field label="Search">{(id) => <TextInput id={id} value={q} onChange={(e) => upd(setQ)(e.target.value)} placeholder="Title, id or issuer" />}</Field>
+      <div className="lib-head" role="search" aria-label="Filter documents">
+        <h2>{data ? `${rows.length} of ${all.length} documents` : "Documents"}</h2>
+        <div className="lib-tools">
+          <label className="search-field">
+            <Icon name="search" size={16} />
+            <input type="search" aria-label="Search documents" value={q} onChange={(e) => upd(setQ)(e.target.value)} placeholder="Title, id or issuer" />
+          </label>
+          <Select
+            aria-label="Legal status"
+            value={legal}
+            onChange={(e) => upd(setLegal)(e.target.value)}
+            options={[{ value: "", label: "Any legal status" }, ...(Object.keys(LEGAL_LABEL) as LegalStatus[]).map((s) => ({ value: s, label: LEGAL_LABEL[s] })), { value: "none", label: "Not adopted" }]}
+          />
+        </div>
+      </div>
+      <details className="lib-more" open={moreActive || undefined}>
+        <summary>More filters{filtered ? " (some on)" : ""}</summary>
+        <div className="lib-more-body">
           <Field label="Shelf">
-            {(id) => (
-              <Select id={id} value={shelf} onChange={(e) => upd(setShelf)(e.target.value)} options={[{ value: "", label: "All shelves" }, { value: "shared", label: "Shared" }, { value: "country", label: "Country" }]} />
-            )}
+            {(id) => <Select id={id} value={shelf} onChange={(e) => upd(setShelf)(e.target.value)} options={[{ value: "", label: "All shelves" }, { value: "shared", label: "Shared" }, { value: "country", label: "This country" }]} />}
           </Field>
           <Field label="Slot">
-            {(id) => (
-              <Select id={id} value={slot} onChange={(e) => upd(setSlot)(e.target.value)} options={[{ value: "", label: "Any" }, { value: "any", label: "Fills a slot" }, ...slots.map((s) => ({ value: s.id, label: s.label }))]} />
-            )}
+            {(id) => <Select id={id} value={slot} onChange={(e) => upd(setSlot)(e.target.value)} options={[{ value: "", label: "Any" }, { value: "any", label: "Fills a slot" }, ...slots.map((s) => ({ value: s.id, label: s.label }))]} />}
           </Field>
           <Field label="Review status">
-            {(id) => (
-              <Select id={id} value={review} onChange={(e) => upd(setReview)(e.target.value)} options={[{ value: "", label: "Any" }, ...REVIEW_STATUSES.map((s) => ({ value: s, label: REVIEW_LABEL[s] }))]} />
-            )}
+            {(id) => <Select id={id} value={review} onChange={(e) => upd(setReview)(e.target.value)} options={[{ value: "", label: "Any" }, ...REVIEW_STATUSES.map((s) => ({ value: s, label: REVIEW_LABEL[s] }))]} />}
           </Field>
-          <Field label="Legal status">
-            {(id) => (
-              <Select
-                id={id}
-                value={legal}
-                onChange={(e) => upd(setLegal)(e.target.value)}
-                options={[{ value: "", label: "Any" }, ...(Object.keys(LEGAL_LABEL) as LegalStatus[]).map((s) => ({ value: s, label: LEGAL_LABEL[s] })), { value: "none", label: "Not adopted" }]}
-              />
-            )}
-          </Field>
-          <Checkbox checked={due} onChange={(e) => upd(setDue)(e.target.checked)} label="Due for a check" />
-          <Checkbox checked={flaggedOnly} onChange={(e) => upd(setFlaggedOnly)(e.target.checked)} label="Needs action" />
-          {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clear}>
-              Clear filters
-            </Button>
-          ) : null}
-        </form>
-        <p className="xsmall muted" style={{ marginTop: 8 }}>
-          Legal status is the decision for {workspace?.name ?? "the active country"}. Each country decides for itself.
-        </p>
-      </Panel>
+          <div className="lib-checks">
+            <Checkbox checked={due} onChange={(e) => upd(setDue)(e.target.checked)} label="Due for a check" />
+            <Checkbox checked={flaggedOnly} onChange={(e) => upd(setFlaggedOnly)(e.target.checked)} label="Needs action" />
+            {filtered ? (
+              <Button variant="ghost" size="sm" icon="x" onClick={clear}>
+                Clear filters
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </details>
 
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <Panel title={`${rows.length} of ${all.length} documents`} padded={false} tour="library">
-          <Table
-            rows={data ? shown : undefined}
-            loading={loading}
-            rowKey={(r) => r.doc.id}
-            caption="Documents"
-            dense
-            onRowClick={(r) => nav(`/admin/library/${r.doc.id}`)}
-            empty={<EmptyState title="No documents match" icon="search" action={<Button onClick={clear}>Clear filters</Button>}>Change or clear a filter.</EmptyState>}
-            columns={[
-              { key: "id", header: "Id", render: (r) => <code>{r.doc.id}</code>, sort: (r) => r.doc.id, width: "74px" },
-              {
-                key: "title",
-                header: "Title",
-                sort: (r) => r.doc.title,
-                render: (r) => (
-                  <div style={{ minWidth: 220 }}>
-                    <div className="strong">{r.doc.title}</div>
-                    <div className="xsmall muted">
-                      {r.doc.issuer} · {DOC_TYPE_LABEL(r.doc.doc_type)} · {r.doc.language.toUpperCase()}
-                    </div>
-                  </div>
-                ),
-              },
-              { key: "shelf", header: "Shelf", render: (r) => <Pill tone={r.doc.shelf === "shared" ? "accent" : "neutral"} size="sm">{r.doc.shelf === "shared" ? "Shared" : "Country"}</Pill>, hideBelow: 900 },
-              { key: "slot", header: "Slot", render: (r) => (r.slot ? <span className="small">{r.slot.label}</span> : <span className="muted small">None</span>), hideBelow: 1100 },
-              { key: "review", header: "Review", render: (r) => <ReviewPill status={r.review} />, sort: (r) => r.review },
-              { key: "legal", header: "Legal status", render: (r) => <LegalPill status={r.legal} />, sort: (r) => r.legal ?? "z", hideBelow: 900 },
-              {
-                key: "flags",
-                header: "Flags",
-                render: (r) =>
-                  r.flags.length ? (
-                    <div className="row" style={{ gap: 4 }}>
-                      {r.flags.map((f) => (
-                        <Pill key={f.key} tone={f.tone} size="sm" title={f.title} icon={f.tone === "held" ? "alert-triangle" : f.tone === "look" ? "eye" : undefined}>
-                          {f.label}
-                        </Pill>
-                      ))}
-                    </div>
+        <section className="card" aria-label="Documents" data-tour="library">
+          <div className="tbl" style={{ ["--tbl-cols" as string]: cols }}>
+            <div className="tbl-head" aria-hidden="true">
+              <span>Document</span>
+              <span>Id</span>
+              {canManage ? <span>Shelf</span> : <span>From</span>}
+              <span>Legal status</span>
+              {canManage ? <span>Review</span> : null}
+              {canManage ? <span>Next check</span> : null}
+              <span />
+            </div>
+            {loading || !data ? (
+              Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="tbl-row" style={{ height: 69 }}>
+                  <Skeleton height={14} />
+                </div>
+              ))
+            ) : shown.length === 0 ? (
+              <div className="lib-empty">
+                <EmptyState title="No documents match" action={<Button onClick={clear}>Clear filters</Button>}>Change or clear a filter.</EmptyState>
+              </div>
+            ) : (
+              shown.map((r) => (
+                <Link key={r.doc.id} to={`/admin/library/${r.doc.id}`} className="tbl-row">
+                  <span className="lib-name">
+                    <span className="truncate" title={r.doc.title}>{r.doc.title}</span>
+                    <SourceLine r={r} admin={canManage} />
+                  </span>
+                  {/* TODO(api): reference code (A-01, I-04) — the opaque document id is shown until Document has one */}
+                  <span className="lib-code" title={r.doc.id}>{r.doc.id}</span>
+                  {canManage ? (
+                    <span className="lib-sub">{r.doc.shelf === "shared" ? "Shared" : "This country"}</span>
                   ) : (
-                    <span className="muted small">None</span>
-                  ),
-              },
-              {
-                key: "next",
-                header: "Next check",
-                sort: (r) => r.doc.next_check_on ?? "9999",
-                hideBelow: 1100,
-                render: (r) => (r.doc.next_check_on ? <span className={`small nowrap ${r.due ? "strong" : ""}`}>{formatDate(r.doc.next_check_on)}{r.due ? " (due)" : ""}</span> : <span className="muted small">Not scheduled</span>),
-              },
-            ]}
-          />
+                    <span className="lib-sub truncate" title={r.doc.jurisdiction}>{r.doc.jurisdiction}</span>
+                  )}
+                  <span><LegalPill status={r.legal} /></span>
+                  {canManage ? <span><ReviewPill status={r.review} /></span> : null}
+                  {canManage ? (
+                    // TODO(api): "Updated" date of the latest version is not on the list row — the next check date is shown instead
+                    <span className="lib-sub nowrap truncate">{r.doc.next_check_on ? `${formatDate(r.doc.next_check_on)}${r.due ? " (due)" : ""}` : "Not scheduled"}</span>
+                  ) : null}
+                  <Icon name="chevron-right" size={16} />
+                </Link>
+              ))
+            )}
+          </div>
           {rows.length > PAGE ? (
-            <div className="adm-pager small">
-              <span className="muted">
-                Page {cur + 1} of {pages}
-              </span>
+            <div className="lib-pager">
+              <span>Page {cur + 1} of {pages}</span>
               <Button size="sm" icon="chevron-left" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label="Previous page" />
               <Button size="sm" icon="chevron-right" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label="Next page" />
             </div>
           ) : null}
-        </Panel>
+        </section>
       )}
+      <p className="lib-note">Legal status is the decision for {country}. Each country decides for itself.</p>
     </div>
   );
 }

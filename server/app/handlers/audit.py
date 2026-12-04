@@ -53,6 +53,12 @@ async def list_audit_events(req, ctx):
     return await paginate_select(ctx.db, select(row).where(*filters).order_by(row.seq.desc()), with_limit(q, 100), map=event_of)
 
 
+@op("GET", "/api/v1/audit-events/actions")
+async def audit_actions(req, ctx):
+    found = await ctx.db.scalars(select(AuditEventRow.action).where(AuditEventRow.tenant_id == ctx.tenant.id).distinct().order_by(AuditEventRow.action))
+    return m.AuditActions(actions=list(found))
+
+
 @op("GET", "/api/v1/audit/verify")
 async def verify_audit(req, ctx):
     return await audit.verify(ctx.db, ctx.tenant.id)

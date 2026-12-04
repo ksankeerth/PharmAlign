@@ -54,6 +54,24 @@ async def list_gap_signals(req, ctx):
     return await SIGNALS.page(wctx, req.query)
 
 
+@op("POST", "/api/v1/workspaces/{workspace_id}/gap-signals")
+async def report_gap(req, ctx):
+    """A person says no source in force answered a question. The same question, however it is cased or spaced, adds to one signal."""
+    wctx = await reach(ctx, req.path.workspace_id)
+    b = req.body
+    detail = " ".join(b.question.split())[:200]
+    key = detail.casefold()
+    same = next((s for s in await SIGNALS.list(wctx, ROW["gap_signal"].kind == "no_source") if s.detail.casefold() == key), None)
+    if same:
+        signal = await SIGNALS.save(wctx, same.model_copy(update={"count": same.count + 1}))
+    else:
+        signal = SIGNALS.add(wctx, GapSignal(id=wctx.id("sig"), kind="no_source", detail=detail, count=1))
+    wctx.audit(action="gap_reported", object_type="gap_signal", object_id=signal.id, after={"question": detail, "searches": b.searches, "count": signal.count}, reason=b.note)
+    for person_id in await people_in_view(wctx, "process_owner"):
+        wctx.notify(person_id, "gap_reported", "info", "A possible gap was reported", body=detail, link="/owner/gaps")
+    return signal
+
+
 @op("POST", "/api/v1/workspaces/{workspace_id}/gap-analyses")
 async def start_analysis(req, ctx):
     wctx = await reach(ctx, req.path.workspace_id)

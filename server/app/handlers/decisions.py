@@ -36,6 +36,7 @@ async def foreign_status_of(ctx, case: m.CaseDetail, facts) -> m.ForeignStatus:
     return m.ForeignStatus(
         reliance_basis_id=basis.id if basis else None, last_checked_at=seen[-1] if seen else None, sources_healthy=not unhealthy,
         open_notices=len(open_case_matches(facts)), warning=warning,
+        unhealthy_sources=[m.UnhealthySource(id=s.id, regulator=s.regulator, health=s.health, message=s.last_error) for s in unhealthy],
     )
 
 
@@ -61,7 +62,11 @@ async def proposed_action(ctx, case: m.CaseDetail) -> str:
 async def promotion_check(req, ctx):
     facts = await facts_of(ctx, await get_case(ctx, req.path.case_id))
     guards = rules.promote_guard(facts)
-    return m.PromotionCheck(can_promote=all(g.passed for g in guards), guards=guards, fingerprint=case_package_fingerprint(facts))
+    open_q = [q for q in facts.questions if q.case_id == facts.case_id and q.status != "closed"]
+    return m.PromotionCheck(
+        can_promote=all(g.passed for g in guards), guards=guards, fingerprint=case_package_fingerprint(facts),
+        questions_draft=sum(q.status == "draft" for q in open_q), questions_sent=sum(q.status in ("sent", "answered") for q in open_q),
+    )
 
 
 @op("POST", "/api/v1/cases/{case_id}/promote")
@@ -90,11 +95,15 @@ async def signing_package(req, ctx):
         not_found("Current recommendation for", case.id)
     fingerprint = case_package_fingerprint(facts)
     checks = case_checks(facts)
+    row = ROW["promotion"]
+    promotion = max(await PROMOTIONS.list(ctx, row.case_id == case.id), key=lambda p: p.at, default=None)
     return m.SigningPackage(
         case_id=case.id, fingerprint=fingerprint, recommendation=recommendation, checks=[as_result(c) for c in checks],
-        waivers=[c.waiver for c in checks if c.waiver], foreign_status=await foreign_status_of(ctx, case, facts),
+        waivers=[c.waiver.model_copy(update={"check_result_id": c.id, "check_id": c.check_id}) for c in checks if c.waiver],
+        foreign_status=await foreign_status_of(ctx, case, facts),
         pack_version_id=case.pack_version_id, kb_snapshot_id=case.kb_snapshot_id, proposed_action=await proposed_action(ctx, case),
         guards=rules.sign_guard(facts, SigningInput(ctx.person_id, fingerprint)), legal_effect="demonstration_only",
+        promoted_by=promotion.promoted_by if promotion else None, promoted_at=promotion.at if promotion else None,
     )
 
 

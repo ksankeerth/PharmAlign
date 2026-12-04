@@ -3,6 +3,8 @@ A person's act re-opens the pipeline, which asks the Coordinator for a new brief
 from pharmalign_contracts.server import models as m
 
 from ..domain.fingerprints import locale_sort_key
+from ..evidence import anchors_of, sources_for
+from ..pipeline.citations import normalise
 from ..domain.guards import confirm_guards, waive_guards
 from ..ops import op
 from ..paging import paginate
@@ -48,7 +50,8 @@ async def list_checks(req, ctx):
 
 @op("GET", "/api/v1/check-results/{check_result_id}")
 async def get_check(req, ctx):
-    return await _check(ctx, req.path.check_result_id)
+    d = await _check(ctx, req.path.check_result_id)
+    return d.model_copy(update={"evidence_sources": await sources_for(ctx, anchors_of(d))})
 
 
 @op("GET", "/api/v1/check-results/{check_result_id}/trace")
@@ -95,7 +98,7 @@ async def waive(req, ctx):
     reason = require_reason(req.body.reason)
     case = await get_case(ctx, d.case_id, for_update=True)
     enforce_guards(waive_guards(await facts_of(ctx, case), d, ctx.view, req.body.fingerprint), "Waiver refused", d.fingerprint)
-    view = m.WaiverView(id=ctx.id("wv"), by=ctx.person_id, reason=reason, fingerprint=d.fingerprint, at=ctx.now(), valid=True)
+    view = m.WaiverView(id=ctx.id("wv"), by=ctx.person_id, reason=reason, fingerprint=d.fingerprint, at=ctx.now(), valid=True, check_result_id=d.id, check_id=d.check_id)
     WAIVERS.add(ctx, view, check_result_id=d.id, case_id=d.case_id)
     moved = await CHECKS.save(ctx, d.model_copy(update={"status": "waived", "waiver": view, "updated_at": ctx.now()}))
     ctx.timeline(d.case_id, "check_waived", f"{await name_of(ctx, ctx.person_id)} waived {d.check_id}: {reason}", {"type": "person", "id": ctx.person_id}, d.id)
@@ -133,7 +136,38 @@ async def list_facts(req, ctx):
 async def list_recommendations(req, ctx):
     await get_case(ctx, req.path.case_id)
     row = ROW["recommendation_version"]
-    return await RECOMMENDATIONS.page(ctx, req.query, row.case_id == req.path.case_id, order_by=row.version.desc())
+    page = await RECOMMENDATIONS.page(ctx, req.query, row.case_id == req.path.case_id, order_by=row.version.desc())
+    if not any(r.conflicts for r in page["items"]):
+        return page
+    crow = ROW["check_result"]
+    checks = await CHECKS.list(ctx, crow.case_id == req.path.case_id, crow.is_current.is_(True))
+    facts = await FACTS.list(ctx, ROW["fact"].case_id == req.path.case_id)
+    return {**page, "items": [r.model_copy(update={"conflicts": [await _with_sides(ctx, c, checks, facts) for c in r.conflicts]}) for r in page["items"]]}
+
+
+async def _with_sides(ctx, conflict: m.ConflictView, checks: list[m.CheckDetail], facts: list) -> m.ConflictView:
+    """Each differing value of a conflict, with where it was quoted: from the linked checks' extractions, then from the case's
+    facts for the same key (or a per-language key such as `leaflet_dose_ar`). One side per distinct value."""
+    sides: list[m.ConflictSide] = []
+    seen: set[str] = set()
+    found = [(c.check_id, f) for c in checks if c.check_id in conflict.check_ids for f in c.extracted]
+    owner = conflict.check_ids[0] if conflict.check_ids else "case"
+    found += [(owner, f) for f in facts if f.key == conflict.fact or f.key.startswith(conflict.fact + "_")]
+    for check_id, f in found:
+        if not (f.key == conflict.fact or f.key.startswith(conflict.fact + "_")) or f.status != "found" or not f.value:
+            continue
+        key = normalise(str(f.number if f.number is not None else f.value))
+        if key in seen:
+            continue
+        seen.add(key)
+        anchor = f.evidence[0].anchor if f.evidence else None
+        where = next(iter(await sources_for(ctx, [anchor])), None) if anchor else None
+        sides.append(m.ConflictSide(
+            value=f.value, number=f.number, unit=f.unit, check_id=check_id, anchor=anchor,
+            document_id=where.document_id if where else None, filename=where.filename if where else None,
+            page=where.page if where else None, language=where.language if where else None,
+        ))
+    return conflict.model_copy(update={"sides": sides})
 
 
 @op("GET", "/api/v1/spot-checks")
@@ -144,7 +178,15 @@ async def list_spot_checks(req, ctx):
         where.append(row.assigned_to == ctx.person_id)
     if req.query.status:
         where.append(row.status == req.query.status)
-    return await SPOT_CHECKS.page(ctx, req.query, *where)
+    page = await SPOT_CHECKS.page(ctx, req.query, *where)
+    return {**page, "items": [await _with_files(ctx, sc) for sc in page["items"]]}
+
+
+async def _with_files(ctx, sc: m.SpotCheck) -> m.SpotCheck:
+    check = await CHECKS.get(ctx, sc.check_result_id)
+    cited = {s.document_id for s in await sources_for(ctx, anchors_of(check))} if check else set()
+    docs = await STORES["dossier_document"].list(ctx, ROW["dossier_document"].case_id == sc.case_id)
+    return sc.model_copy(update={"evidence_files": len(cited), "case_files": len(docs)})
 
 
 @op("POST", "/api/v1/spot-checks/{spot_check_id}/complete")
@@ -154,7 +196,7 @@ async def complete_spot_check(req, ctx):
         guard("assigned_to_you", sc.assigned_to == ctx.person_id, "This spot check is assigned to someone else."),
         guard("still_open", sc.status == "open", f"Already completed: {sc.status}."),
     ], "Spot check refused")
-    done = await SPOT_CHECKS.save(ctx, sc.model_copy(update={"status": req.body.status, "note": req.body.note}))
+    done = await SPOT_CHECKS.save(ctx, sc.model_copy(update={"status": req.body.status, "note": req.body.note, "completed_by": ctx.person_id, "completed_at": ctx.now()}))
     ctx.audit("spot_check_completed", "spot_check", sc.id, sc.case_id, before=sc, after=done, reason=done.note)
     if done.status == "disagree":
         for person_id in await people_in_view(ctx, "process_owner"):
