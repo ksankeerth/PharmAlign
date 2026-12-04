@@ -195,9 +195,49 @@ async def _search_local_first(
     return [first, await _search(query, purpose, call_tool, tool_log)]
 
 
+class HeldLog:
+    """Holds what a search started early recorded, until the turn decides to use it. A search that is thrown away leaves
+    nothing in the session's ToolLog, so the answer rules never see it."""
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, dict, Any]] = []
+
+    def record(self, tool: str, args: dict, response: Any) -> None:
+        self.records.append((tool, args, response))
+
+    def replay(self, tool_log: ToolLog) -> None:
+        for record in self.records:
+            tool_log.record(*record)
+        self.records.clear()
+
+
+@dataclass
+class Prefetch:
+    """The search of the person's own words, started while the classifier reads the message."""
+
+    query: str
+    purpose: str
+    local: tuple[str, ...]
+    task: "asyncio.Task[list[tuple[dict, list[dict]]]]"
+    held: HeldLog
+    used: bool = False
+
+
+def start_prefetch(message: str, call_tool: CallTool) -> Prefetch | None:
+    """Starts the search the turn will most likely run first: the message as written, in-force sources, home country and
+    library as configured. retrieve() uses it only when the classified turn asks for exactly that search."""
+    query = message.strip()
+    if len(query) < 2:
+        return None
+    local = tuple(sorted(home_countries())) if local_first_on() else ()
+    held = HeldLog()
+    task = asyncio.ensure_future(_search_local_first(query, "requirement", call_tool, held, list(local)))  # type: ignore[arg-type]
+    return Prefetch(query, "requirement", local, task, held)
+
+
 async def retrieve(
     parts: Sequence[str], history_wanted: bool, call_tool: CallTool, tool_log: ToolLog, message: str | None = None,
-    search_all: bool = False,
+    search_all: bool = False, prefetch: Prefetch | None = None,
 ) -> Retrieved:
     """One search_kb per part and one for the original message (when it differs from every part), run together.
 
@@ -210,7 +250,7 @@ async def retrieve(
     purpose = "context" if history_wanted else "requirement"
     queries = list(parts)
     if message and message.strip() and all(_same_words(message) != _same_words(p) for p in parts):
-        queries.append(message)
+        queries.append(message.strip() if prefetch is not None else message)
     specs: list[tuple[str, str]] = [(q, purpose) for q in queries]
     if is_status_question(parts):
         specs += [(q, "requirement") for q in parts] + [(q, "context") for q in parts]
@@ -218,7 +258,17 @@ async def retrieve(
         specs = list(dict.fromkeys(specs))
         specs = sorted(specs, key=lambda spec: spec[1] != "requirement" and spec[0] in parts)  # in force first, old law after
     local = sorted(home_countries()) if local_first_on() and not search_all else []
-    results = await asyncio.gather(*(_search_local_first(q, p, call_tool, tool_log, local) for q, p in specs))
+    usable = prefetch is not None and tuple(local) == prefetch.local and (prefetch.query, prefetch.purpose) in specs
+
+    async def run(q: str, p: str) -> list[tuple[dict, list[dict]]]:
+        if usable and (q, p) == (prefetch.query, prefetch.purpose):  # type: ignore[union-attr]
+            done = await prefetch.task  # type: ignore[union-attr]
+            prefetch.held.replay(tool_log)  # type: ignore[union-attr]
+            prefetch.used = True  # type: ignore[union-attr]
+            return done
+        return await _search_local_first(q, p, call_tool, tool_log, local)
+
+    results = await asyncio.gather(*(run(q, p) for q, p in specs))
     out = Retrieved()
     anchors: set[str] = set()
     texts: set[str] = set()

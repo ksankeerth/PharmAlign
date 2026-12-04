@@ -17,6 +17,7 @@ Rules:
 import asyncio
 import json
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -35,13 +36,16 @@ from app.chat import answer as answering
 from app.chat import quotes, topics
 from app.chat.labels import NOT_AVAILABLE_REPLIES, HistoryEntry, Route
 from app.chat.models import AllModelsBusy, ModelCall, ModelChain, ModelFailed, env_seconds
-from app.chat.retrieve import CallTool, Retrieved, can_widen, is_status_question, local_first_on, retrieve, widen
-from app.chat.understand import understand
+from app.chat.gate import needs_english
+from app.chat.retrieve import CallTool, Prefetch, Retrieved, can_widen, is_status_question, local_first_on, retrieve, start_prefetch, widen
+from app.chat.understand import picks_suggestion, understand
 from app.rules import check_turn
 
 log = logging.getLogger(__name__)
 
 HISTORY_KEPT = 20
+PREFETCH_ENV = "PHARMALIGN_KA_PREFETCH"
+_unused: set[asyncio.Task] = set()  # early searches the turn did not use, kept until they end
 RETRIES = 1
 TURN_BUDGET_SECONDS = env_seconds("PHARMALIGN_KA_TURN_BUDGET", 50.0)  # the server gives up on a turn at 60 s
 RETRY_MIN_SECONDS = 8.0  # a check-failure retry needs at least this much of the budget left
@@ -88,6 +92,27 @@ def _write_log(path: str | Path, record: dict) -> None:
         log.warning("turn log not written: %s", error)
 
 
+def prefetch_on() -> bool:
+    return (os.environ.get(PREFETCH_ENV) or "on").strip().lower() != "off"
+
+
+def _maybe_prefetch(held: PipelineSession, message: str, call_tool: CallTool) -> Prefetch | None:
+    """No early search for a message the gate answers or a reply that picks a suggestion: neither searches the message."""
+    if not prefetch_on() or needs_english(message):
+        return None
+    last = held.history[-1] if held.history else None
+    if last is not None and picks_suggestion(message, last.suggestions):
+        return None
+    return start_prefetch(message, call_tool)
+
+
+def _let_go(prefetch: Prefetch | None) -> None:
+    """An early search the turn did not use runs to its end on its own; its result is dropped and nothing is recorded."""
+    if prefetch is not None and not prefetch.task.done():
+        _unused.add(prefetch.task)
+        prefetch.task.add_done_callback(_unused.discard)
+
+
 def _took(rec: dict[str, Any], step: str, since: float) -> None:
     """Adds the time since `since` to one step of the turn log. A step that runs twice (a retry) adds up."""
     steps = rec["steps_ms"]
@@ -117,7 +142,7 @@ async def run_knowledge_turn(
         "parts": [], "history_wanted": False, "english": None, "fail_open": False, "route": "error",
         "searches": [], "widened": False, "retries": 0, "check_error": None, "citations": [], "answer_model": None,
         "how": None, "found": None, "style": "none", "sources_named": [], "search_all": False, "budget_cut": None,
-        "steps_ms": {},
+        "steps_ms": {}, "prefetch": "none",
     }
     deadline = started + TURN_BUDGET_SECONDS
     last_turn = held.history[-1] if held.history else None
@@ -145,13 +170,17 @@ async def _run(
     held: PipelineSession, request: TurnRequest, classifier: ModelChain, answerer: ModelChain, call_tool: CallTool,
     models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], deadline: float,
 ) -> tuple[list[dict], ErrorEvent | None]:
-    # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route
+    # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route. The search of the message as written
+    # starts now, beside the classifier; step 3 uses it only if the classified turn asks for that same search.
+    prefetch = _maybe_prefetch(held, request.message, call_tool)
     since = time.monotonic()
     understood = await understand(request.message, held.history, classifier)
     _took(rec, "understand", since)
     models.extend(understood.calls)
     labels, route = understood.labels, understood.route
     rec.update(how=understood.how, style=route.style, sources_named=list(route.sources_named), search_all=route.search_all)
+    if route.kind != "answer":
+        _let_go(prefetch)
     if understood.how == "gate":
         rec.update(gate=True, route="language")
         return _fixed(held, request, route), None
@@ -168,8 +197,11 @@ async def _run(
     # a picked suggestion has no words of its own worth searching ("yes")
     own_words = None if understood.how == "suggestion_pick" else request.message
     since = time.monotonic()
-    found = await retrieve(route.parts, route.history_wanted, call_tool, held.log, own_words, route.search_all)
+    found = await retrieve(route.parts, route.history_wanted, call_tool, held.log, own_words, route.search_all,
+                           prefetch if own_words else None)
     _took(rec, "retrieve", since)
+    _let_go(prefetch)
+    rec["prefetch"] = "none" if prefetch is None else "used" if prefetch.used else "unused"
     retrieved.passages, retrieved.searches = found.passages, found.searches
     if retrieved.all_failed:
         return [], _error("tool_error", "The library search failed. Try again.")

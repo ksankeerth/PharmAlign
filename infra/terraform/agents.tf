@@ -19,6 +19,8 @@ locals {
       # "off" goes back to the library only after a no_source, which costs a second answer call.
       PHARMALIGN_KA_SEARCH_TOGETHER = "on"
       PHARMALIGN_KA_LIBRARY_EXTRA   = "5"
+      # Search the message as written while the classifier reads it; the search is used when the turn needs exactly that one.
+      PHARMALIGN_KA_PREFETCH = "on"
       # One JSON line per knowledge turn, with the time each step took. On Cloud Run stdout goes to Cloud Logging.
       PHARMALIGN_KA_TURN_LOG = "/dev/stdout"
     }

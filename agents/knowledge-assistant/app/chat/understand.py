@@ -62,6 +62,11 @@ def _picks(message: str, suggestions: Sequence[str]) -> str | None:
     return None
 
 
+def picks_suggestion(message: str, suggestions: Sequence[str]) -> bool:
+    """Whether this short reply picks one of the suggestions shown (step b), without the classifier."""
+    return bool(suggestions) and _picks(message, suggestions) is not None
+
+
 # d: a message in plain ASCII with enough English function words is English, whatever the classifier said
 ENGLISH_WORDS = frozenset(
     "the is a an of for to what how can do does in and my we our i you it be are must when who which there any should will".split()

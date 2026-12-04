@@ -272,11 +272,15 @@ async def test_a_decision_request_with_a_rule_starts_with_the_fixed_sentence_and
     assert message["text"].startswith(replies.DECISION + " ") and message["citations"][0]["anchor"] == A_VALID
 
 
-async def test_a_history_question_searches_with_context_and_may_cite_superseded_law_if_it_says_so():
+async def test_a_history_question_searches_with_context_and_may_cite_superseded_law_if_it_says_so(tmp_path):
     said = answered("The superseded decree said three years.", (OLD_VALID, OLD_QUOTE))
-    async with pipe([classified(history_wanted=True)], [said]) as p:
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified(history_wanted=True)], [said], log_path=path) as p:
         events = await ask(p, "What did the earlier rule say about how long an authorization is valid?")
-    assert p.mcp.calls[0].arguments["purpose"] == "context"
+    used = [c.arguments for c in p.mcp.calls_to("search_kb") if c.arguments["purpose"] == "context" and "document_ids" not in c.arguments]
+    assert used  # the early in-force search of the message is not what a history question needs, so it is dropped
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["prefetch"] == "unused" and all(s["purpose"] == "context" for s in row["searches"] if s["scope"] != "quote_check")
     assert message_of(events)["citations"][0]["anchor"] == OLD_VALID
     assert "earlier law" in p.answerer.requests[0].contents[0].parts[0].text
 
@@ -368,7 +372,7 @@ async def test_the_turn_log_has_one_line_per_turn_and_never_the_token(tmp_path):
     assert [r["route"] for r in rows] == ["answer", "greeting", "no_source", "language"]
     keys = {"agent_session_id", "message", "gate", "kind", "follow_up", "parts", "history_wanted", "english", "fail_open",
             "route", "searches", "widened", "passages", "models", "retries", "check_error", "citations", "answer_model", "ms",
-            "how", "found", "style", "sources_named", "search_all", "budget_cut", "steps_ms"}
+            "how", "found", "style", "sources_named", "search_all", "budget_cut", "steps_ms", "prefetch"}
     assert all(set(r) == keys for r in rows)
     answer, greeting, nothing, gate = rows
     assert answer["agent_session_id"] == sid and answer["message"] == VALID_Q and answer["kind"] == "question"
@@ -618,6 +622,7 @@ async def test_yes_after_an_answer_with_suggestions_searches_the_first_suggestio
 
 async def test_try_again_after_no_source_searches_the_whole_library_at_once(monkeypatch, tmp_path):
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_PREFETCH", "off")  # this test reads every call the server saw
     path = tmp_path / "turns.jsonl"
     drone = ["How are drone deliveries regulated?"]
     script = [classified(parts=drone), classified(parts=drone, follow_up=True)]
@@ -792,3 +797,36 @@ async def test_a_second_refusal_after_naming_a_passage_ends_as_no_source():
     async with pipe([classified()], [say_json(refused), say_json({**refused, "found": "none"})]) as p:
         events = await ask(p)
     assert p.kinds(events) == ["no_source", "usage"] and p.answerer.calls == 2
+
+
+# ------------------------------------------------------------------ the search that starts beside the classifier
+
+
+async def test_the_message_is_searched_while_the_classifier_reads_it_and_that_search_is_used(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified()], [VALID_ANSWER], log_path=path) as p:
+        events = await ask(p)
+    assert message_of(events)["citations"]
+    searches = [c.arguments for c in p.mcp.calls_to("search_kb")]
+    assert [a["query"] for a in searches] == [VALID_Q]  # searched once, early, and not again
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["prefetch"] == "used" and row["route"] == "answer"
+
+
+async def test_an_early_search_is_dropped_for_a_greeting_and_leaves_nothing_in_the_rules_log(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified(kind="small_talk", parts=())], [], log_path=path) as p:
+        events = await ask(p, "hello there")
+    assert "message" in p.kinds(events) and p.answerer.calls == 0
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["route"] == "greeting" and row["searches"] == []
+
+
+async def test_no_early_search_for_arabic_or_when_switched_off(monkeypatch):
+    async with pipe([], []) as p:
+        await ask(p, "ما هي مدة صلاحية تسجيل الدواء؟")
+    assert p.mcp.calls_to("search_kb") == []
+    monkeypatch.setenv("PHARMALIGN_KA_PREFETCH", "off")
+    async with pipe([classified(kind="small_talk", parts=())], []) as p:
+        await ask(p, "hello there")
+    assert p.mcp.calls_to("search_kb") == []
