@@ -1,6 +1,6 @@
 // The app shell: top bar, left navigation for the current view, and the page outlet.
 // In demo mode, `?as=<personId>` on any URL switches person once (handy for links and tests).
-import { type RefCallback, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CONTRACT_VERSION } from "../api";
 import { ErrorState, Icon, OpenAccessNotice, SkeletonLines } from "../components";
@@ -9,9 +9,10 @@ import { useAssistant } from "./assistant/AssistantContext";
 import { NAVIGATION } from "./navigation";
 import { useSession } from "./session";
 import { TopBar } from "./TopBar";
-import { hasSeenTour, LIBRARY_PATH, rememberTour, TOUR_STEPS, type TourAnchors, WorkspaceTour } from "./WorkspaceTour";
+import { roleGroup } from "../lib/roles";
+import { hasSeenTour, WorkspaceTour } from "./WorkspaceTour";
 
-function SideNav({ open, onNavigate, libraryAnchor }: { open: boolean; onNavigate: (to: string) => void; libraryAnchor?: RefCallback<HTMLAnchorElement> }) {
+function SideNav({ open, onNavigate }: { open: boolean; onNavigate: (to: string) => void }) {
   const { view } = useSession();
   const sections = view ? NAVIGATION[view] : [];
   return (
@@ -23,8 +24,7 @@ function SideNav({ open, onNavigate, libraryAnchor }: { open: boolean; onNavigat
             <ul>
               {s.items.map((it) => (
                 <li key={it.to}>
-                  <NavLink to={it.to} end={it.end} ref={it.to === LIBRARY_PATH ? libraryAnchor : undefined}
-                    className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : ""}`} onClick={() => onNavigate(it.to)}>
+                  <NavLink to={it.to} end={it.end} className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : ""}`} onClick={() => onNavigate(it.to)}>
                     <Icon name={it.icon} />
                     <span>{it.label}</span>
                   </NavLink>
@@ -47,7 +47,7 @@ function SideNav({ open, onNavigate, libraryAnchor }: { open: boolean; onNavigat
 }
 
 export function Shell() {
-  const { me, loading, error, switchPerson } = useSession();
+  const { me, view, loading, error, switchPerson } = useSession();
   // A server running demo identity lets a link name the person to view as.
   const canViewAs = Boolean(me?.is_demo);
   const [navOpen, setNavOpen] = useState(false);
@@ -58,49 +58,29 @@ export function Shell() {
   const [switching, setSwitching] = useState(Boolean(params.get("as")));
   const personId = !loading && !switching && !error ? me?.person_id : undefined;
   const [tourFor, setTourFor] = useState<string | null>(null);
-  const [step, setStep] = useState(0);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const touring = Boolean(personId && tourFor === personId);
-  const { target, path: tourPath } = TOUR_STEPS[step];
-  const firstStep = touring && target === "library";
-
+  // The tour starts by itself the first time a person opens the workspace.
   useEffect(() => {
-    setStep(0);
     returnFocus.current = null;
     setTourFor(personId && !hasSeenTour(personId) ? personId : null);
   }, [personId]);
 
-  function closeTour() {
-    if (personId) rememberTour(personId);
+  const closeTour = useCallback((goTo?: string) => {
     setTourFor(null);
-    const fallback = step > 0 ? anchor : document.getElementById("main");
-    (returnFocus.current ?? fallback)?.focus({ preventScroll: true });
-  }
+    if (goTo) navigate(goTo);
+  }, [navigate]);
 
-  function advanceTour() {
-    const next = TOUR_STEPS[step + 1];
-    if (!next) {
-      returnFocus.current = anchor;
-      return closeTour();
-    }
-    setStep(step + 1);
-    setNavOpen(false);
-    if (next.path && location.pathname !== next.path) {
-      navigate(next.path);
-    }
-  }
-
-  // A link or browser Back can leave the tour's route between steps.
-  const previousPath = useRef(location.pathname);
+  // Hand focus back once the tour's dialog has gone: to Settings, or to the page.
+  const wasTouring = useRef(false);
   useEffect(() => {
-    const moved = previousPath.current !== location.pathname;
-    previousPath.current = location.pathname;
-    if (moved && tourPath && location.pathname !== tourPath && touring && personId) {
-      rememberTour(personId);
-      setTourFor(null);
-    }
-  }, [location.pathname, personId, touring, tourPath]);
+    const ended = wasTouring.current && !touring;
+    wasTouring.current = touring;
+    if (!ended) return;
+    const target = returnFocus.current ?? (document.activeElement === document.body ? document.getElementById("main") : null);
+    returnFocus.current = null;
+    target?.focus({ preventScroll: true });
+  }, [touring]);
 
   const assistant = useAssistant();
   useEffect(() => setNavOpen(false), [location.pathname]);
@@ -146,18 +126,13 @@ export function Shell() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <TopBar onToggleNav={() => firstStep ? closeTour() : setNavOpen((o) => !o)} onTakeTour={personId ? () => {
+      <TopBar onToggleNav={() => setNavOpen((o) => !o)} onTakeTour={personId ? () => {
         returnFocus.current = document.activeElement as HTMLElement;
-        setStep(0);
         setTourFor(personId);
       } : undefined} />
       <div className="shell-body">
-        <SideNav open={navOpen || firstStep} libraryAnchor={firstStep ? setAnchor : undefined} onNavigate={(to) => {
-          setNavOpen(false);
-          if (firstStep && to === LIBRARY_PATH) setStep(1);
-          else if (touring) closeTour();
-        }} />
-        {navOpen || firstStep ? <div className="nav-scrim" onClick={() => { setNavOpen(false); if (firstStep) closeTour(); }} aria-hidden="true" /> : null}
+        <SideNav open={navOpen} onNavigate={() => setNavOpen(false)} />
+        {navOpen ? <div className="nav-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" /> : null}
         <main id="main" className="main" tabIndex={-1}>
           <OpenAccessNotice />
           {error ? (
@@ -166,19 +141,13 @@ export function Shell() {
             <SkeletonLines lines={6} />
           ) : (
             <Suspense fallback={<SkeletonLines lines={6} />}>
-              <Outlet context={{
-                category: touring && target === "category" ? setAnchor : undefined,
-                status: touring && target === "status" ? setAnchor : undefined,
-                journey: touring && target === "journey" ? setAnchor : undefined,
-              } satisfies TourAnchors} />
+              <Outlet />
             </Suspense>
           )}
         </main>
         <AssistantDock />
       </div>
-      {touring && anchor && (!tourPath || tourPath === location.pathname) ? (
-        <WorkspaceTour key={step} step={step} anchor={anchor} onClose={closeTour} onNext={advanceTour} />
-      ) : null}
+      {touring && personId && view ? <WorkspaceTour personId={personId} role={roleGroup(view)} onClose={closeTour} /> : null}
     </div>
   );
 }

@@ -75,7 +75,7 @@ export default function KbSearchPage() {
           </button>
         ))}
       </div>
-      <Panel>
+      <Panel tour="kb-search">
         <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void run(); }}>
           <Field label="Question or phrase" required>
             {(id) => <TextInput id={id} value={query} onChange={(e) => setQuery(e.target.value)} />}

@@ -67,7 +67,7 @@ export default function PeoplePage() {
         tabs={[{ id: "people", label: "People and grants", badge: ps.length }, { id: "delegations", label: "Delegations", badge: ds.length }, { id: "conflicts", label: "Conflicts", badge: cs.length }]}
       >
         {tab === "people" ? (
-          <Panel padded={false}>
+          <Panel padded={false} tour="people">
             <Table
               rows={people.data ? grants : undefined}
               loading={people.loading}

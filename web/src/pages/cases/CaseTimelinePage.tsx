@@ -72,7 +72,7 @@ export default function CaseTimelinePage() {
   if (!data) return <SkeletonLines lines={8} />;
 
   return (
-    <div className="stack">
+    <div className="stack" data-tour="case-timeline">
       <div className="row-between">
         <div className="cw-chips" role="group" aria-label="Filter events">
           {CATEGORIES.map((c) => (

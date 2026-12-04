@@ -1,7 +1,7 @@
 // Document library: every public document, filtered by shelf, slot, review status,
 // legal status and due-for-check, with clear flags.
 import { useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { toProblem } from "../../api/errors";
 import type { Adoption, Document, LegalStatus, Slot } from "../../api/types";
@@ -14,7 +14,6 @@ import { pickFields, type FieldMap } from "../../lib/fillJson";
 import { DOC_TYPE_LABEL, LEGAL_LABEL, LegalPill, Metric, REVIEW_LABEL, ReviewPill } from "./shared";
 import { actsAs } from "../../lib/roles";
 import { documentCategory, LibraryOverview } from "./LibraryOverview";
-import type { TourAnchors } from "../../app/WorkspaceTour";
 
 const REVIEW_STATUSES = ["unreviewed", "approved", "approved_with_notes", "rejected", "needs_update"] as const;
 const PAGE = 40;
@@ -253,7 +252,6 @@ async function loadAll(workspaceId: string): Promise<Row[]> {
 
 export default function LibraryPage() {
   const nav = useNavigate();
-  const tourAnchors = useOutletContext<TourAnchors>();
   const { workspace, view } = useSession();
   const canManage = actsAs(view, "platform_admin");
   const wsId = workspace?.id ?? "ws-ae";
@@ -325,7 +323,7 @@ export default function LibraryPage() {
         }
       />
       <RegisterDocumentModal open={registerOpen} onClose={() => setRegisterOpen(false)} />
-      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} categoryAnchor={tourAnchors.category} />
+      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} />
       <details className="lo-upkeep">
         <summary>Library upkeep: reviews, checks and rights</summary>
         <div className="adm-metrics">
@@ -358,7 +356,6 @@ export default function LibraryPage() {
           <Field label="Legal status">
             {(id) => (
               <Select
-                ref={tourAnchors.status}
                 id={id}
                 value={legal}
                 onChange={(e) => upd(setLegal)(e.target.value)}
@@ -382,7 +379,7 @@ export default function LibraryPage() {
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <Panel title={`${rows.length} of ${all.length} documents`} padded={false}>
+        <Panel title={`${rows.length} of ${all.length} documents`} padded={false} tour="library">
           <Table
             rows={data ? shown : undefined}
             loading={loading}

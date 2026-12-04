@@ -95,7 +95,7 @@ export default function GapsPage() {
           </Callout>
         ) : null}
 
-        <Panel title={`Signals counted by code${signals.data ? ` (${signals.data.length})` : ""}`} padded={Boolean(signals.error)}>
+        <Panel title={`Signals counted by code${signals.data ? ` (${signals.data.length})` : ""}`} padded={Boolean(signals.error)} tour="gaps">
           {signals.error ? (
             <ErrorState error={signals.error} onRetry={signals.reload} />
           ) : (

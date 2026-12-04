@@ -150,6 +150,7 @@ export default function AuditLogPage() {
       <Panel
         title={`Events${rows ? ` (${rows.length}${nextCursor ? "+" : ""})` : ""}`}
         padded={Boolean(error)}
+        tour="audit-log"
         footer={
           nextCursor ? (
             <div className="row-between">

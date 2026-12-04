@@ -244,6 +244,7 @@ export default function CaseQueuePage() {
         </Field>
       </div>
 
+      <div data-tour="case-queue">
       <Table
         caption="Cases in this workspace"
         rows={rows}
@@ -257,6 +258,7 @@ export default function CaseQueuePage() {
           </EmptyState>
         }
       />
+      </div>
     </div>
   );
 }

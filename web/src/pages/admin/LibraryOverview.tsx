@@ -1,7 +1,6 @@
 // What the agents know: the library at a glance, for someone with no regulatory background.
 // Built from the documents the library page already loads: kind, source, language and legal status.
 import type { Document } from "../../api/types";
-import type { RefCallback } from "react";
 import { Icon } from "../../components";
 
 interface Item {
@@ -55,11 +54,10 @@ function Bars({ title, rows, total }: { title: string; rows: [string, number][];
   );
 }
 
-export function LibraryOverview({ items, category, onCategory, categoryAnchor }: {
+export function LibraryOverview({ items, category, onCategory }: {
   items: Item[] | null;
   category: string;
   onCategory: (category: string) => void;
-  categoryAnchor?: RefCallback<HTMLElement>;
 }) {
   const docs = items ?? [];
   const total = docs.length;
@@ -97,7 +95,7 @@ export function LibraryOverview({ items, category, onCategory, categoryAnchor }:
       </div>
 
       <div className="lo-split">
-        <section ref={categoryAnchor} className="lo-bars" tabIndex={-1} aria-labelledby="library-categories">
+        <section className="lo-bars" aria-labelledby="library-categories">
           <h3 id="library-categories">Document categories</h3>
           <div className="lo-categories">
             {[...KIND.map(([label]) => label), OTHER_KIND].map((label) => (

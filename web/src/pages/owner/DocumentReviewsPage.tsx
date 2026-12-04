@@ -53,7 +53,7 @@ export default function DocumentReviewsPage() {
             {(id) => <Select id={id} value={status} onChange={(e) => { setStatus(e.target.value as DocumentVersion["review_status"]); setOpenId(null); }} options={FILTERS} />}
           </Field>
         </div>
-        <Panel title={`${FILTERS.find((f) => f.value === status)?.label}${data ? ` (${data.length})` : ""}`} padded={Boolean(error)}>
+        <Panel title={`${FILTERS.find((f) => f.value === status)?.label}${data ? ` (${data.length})` : ""}`} padded={Boolean(error)} tour="document-reviews">
           {error ? (
             <ErrorState error={error} onRetry={reload} />
           ) : (

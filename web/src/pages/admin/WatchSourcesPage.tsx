@@ -71,7 +71,7 @@ export default function WatchSourcesPage() {
         <Metric label="Notices, 30 days" value={items.reduce((n, s) => n + (s.items_last_30_days ?? 0), 0)} />
       </div>
 
-      <Panel title="Sources" padded={false}>
+      <Panel title="Sources" padded={false} tour="watch-sources">
         <Table
           rows={data ? items : undefined}
           loading={loading}

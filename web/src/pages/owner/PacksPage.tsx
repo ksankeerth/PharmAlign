@@ -78,7 +78,7 @@ export default function PacksPage() {
           </div>
         </div>
 
-        <Panel title={`Versions${data ? ` (${versions.length})` : ""}`} padded={Boolean(error)}>
+        <Panel title={`Versions${data ? ` (${versions.length})` : ""}`} padded={Boolean(error)} tour="packs">
           {error ? (
             <ErrorState error={error} onRetry={reload} />
           ) : (
