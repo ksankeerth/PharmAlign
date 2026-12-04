@@ -128,6 +128,7 @@ async def test_a_question_is_searched_answered_and_checked():
 
 async def test_the_search_asks_for_the_home_country_first_and_the_server_gets_the_code(monkeypatch):
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
     async with pipe([classified()], [VALID_ANSWER]) as p:
         events = await ask(p)
@@ -524,7 +525,9 @@ def searches_of(p: Pipe) -> list[dict]:
 
 @pytest.fixture
 def home_first(monkeypatch):
+    """Home first and widening on no_source: the order before both scopes ran together."""
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
 
 

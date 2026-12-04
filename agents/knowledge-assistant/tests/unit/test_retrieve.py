@@ -4,7 +4,7 @@ import json
 import pytest
 from pharmalign_agent_common import ToolLog
 
-from app.chat.retrieve import Retrieved, home_countries, local_first_on, retrieve, searches_tried, widen
+from app.chat.retrieve import Retrieved, can_widen, home_countries, local_first_on, retrieve, searches_tried, widen
 
 
 @pytest.fixture(autouse=True)
@@ -162,7 +162,9 @@ async def test_jurisdiction_and_issuer_of_a_hit_are_kept_in_the_passage():
 
 @pytest.fixture
 def local_first(monkeypatch):
+    """Home first, the library only after it: the order before both scopes ran together."""
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
 
 
@@ -334,6 +336,7 @@ async def test_a_question_that_is_not_about_status_makes_one_search_as_before():
 
 async def test_widening_repeats_each_search_with_the_purpose_it_first_had(monkeypatch):
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST")
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     q = "Is the old law still in force?"
     seen = []
 
@@ -347,3 +350,49 @@ async def test_widening_repeats_each_search_with_the_purpose_it_first_had(monkey
     assert await widen(found, call_tool, ToolLog(), "requirement") == 3
     assert {(query, purpose) for query, purpose, _ in seen} == {(q, "requirement"), (q, "context"), (q + STATUS_SUFFIX, "requirement")}
     assert all(not local for *_, local in seen)
+
+
+# ------------------------------------------------------------------ home and whole library together
+
+
+@pytest.fixture
+def together(monkeypatch):
+    monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.delenv("PHARMALIGN_KA_SEARCH_TOGETHER", raising=False)
+    monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
+    monkeypatch.delenv("PHARMALIGN_KA_LIBRARY_EXTRA", raising=False)
+
+
+async def test_both_scopes_run_together_and_home_passages_come_first(together):
+    tool = by_scope(reply([hit("A-01:v1:c1", "uae text")]), reply([hit("W-01:v1:c1", "who text", "W-01"), hit("A-01:v1:c1", "uae text")]))
+    found = await retrieve(["qa"], False, tool, ToolLog())
+    assert [(s["scope"], s["hits"]) for s in found.searches] == [("local", 1), ("all", 2)]
+    assert [p["anchor"] for p in found.passages] == ["A-01:v1:c1", "W-01:v1:c1"]
+    assert not can_widen(found)  # every query already has its whole-library row: no second answer call
+
+
+async def test_only_a_few_library_passages_are_added_when_home_found_something(together, monkeypatch):
+    monkeypatch.setenv("PHARMALIGN_KA_LIBRARY_EXTRA", "2")
+    whole = reply([hit(f"W-01:v1:c{i}", f"who text {i}", "W-01") for i in range(6)])
+    found = await retrieve(["qa"], False, by_scope(reply([hit("A-01:v1:c1", "uae text")]), whole), ToolLog())
+    assert [p["anchor"] for p in found.passages] == ["A-01:v1:c1", "W-01:v1:c0", "W-01:v1:c1"]
+
+
+async def test_when_home_finds_nothing_the_library_passages_are_not_cut(together, monkeypatch):
+    monkeypatch.setenv("PHARMALIGN_KA_LIBRARY_EXTRA", "2")
+    whole = reply([hit(f"W-01:v1:c{i}", f"who text {i}", "W-01") for i in range(4)])
+    found = await retrieve(["qa"], False, by_scope(reply([]), whole), ToolLog())
+    assert len(found.passages) == 4
+
+
+async def test_library_passages_of_every_part_follow_every_home_passage(together):
+    def tool_for(query, local):
+        if local:
+            return reply([hit(f"A-0{query[-1]}:v1:c1", f"uae {query}")])
+        return reply([hit(f"W-0{query[-1]}:v1:c1", f"who {query}", f"W-0{query[-1]}")])
+
+    async def call_tool(name, args):
+        return tool_for(args["query"], bool(args.get("countries")))
+
+    found = await retrieve(["q1", "q2"], False, call_tool, ToolLog())
+    assert [p["anchor"] for p in found.passages] == ["A-01:v1:c1", "A-02:v1:c1", "W-01:v1:c1", "W-02:v1:c1"]

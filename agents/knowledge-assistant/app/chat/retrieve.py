@@ -11,8 +11,12 @@ Rules:
   default AE, the code the library stores for the UAE, its emirates included), and only when that finds nothing, or the server
   refuses the filter, among the whole library. The library also holds EU, WHO, GCC and other documents, and they can outrank
   the UAE law that answers the question.
-- Home passages that are only near the topic do not answer: when the answer model says no_source, widen() runs the same
-  queries over the whole library once, and the model answers again on the larger set.
+- Both scopes run together (PHARMALIGN_KA_SEARCH_TOGETHER, default on): each query is searched at home and in the whole
+  library at the same time. Home passages come first; when home found something, at most LIBRARY_EXTRA passages that only
+  the whole library found are added after them. So a home passage that is only near the topic no longer costs a second
+  answer call: the model already has the library's best matches.
+- With PHARMALIGN_KA_SEARCH_TOGETHER=off, the library is searched only when home finds nothing, and when the answer model
+  says no_source, widen() runs the same queries over the whole library once and the model answers again on the larger set.
   PHARMALIGN_KA_LOCAL_FIRST=off searches the whole library at once, as before.
 """
 import asyncio
@@ -44,6 +48,9 @@ DEFAULT_TOP_K = 10
 DEFAULT_HOME_COUNTRIES = "AE"
 HOME_COUNTRIES_ENV = "PHARMALIGN_KA_HOME_COUNTRIES"
 LOCAL_FIRST_ENV = "PHARMALIGN_KA_LOCAL_FIRST"
+TOGETHER_ENV = "PHARMALIGN_KA_SEARCH_TOGETHER"
+LIBRARY_EXTRA_ENV = "PHARMALIGN_KA_LIBRARY_EXTRA"
+DEFAULT_LIBRARY_EXTRA = 5
 CallTool = Callable[[str, dict], Awaitable[dict]]
 PASSAGE_FIELDS = ("anchor", "document_id", "title", "legal_status", "text", "article", "jurisdiction", "issuer")
 
@@ -81,6 +88,22 @@ def home_countries(env: Mapping[str, str] | None = None) -> frozenset[str]:
 def local_first_on(env: Mapping[str, str] | None = None) -> bool:
     env = os.environ if env is None else env
     return (env.get(LOCAL_FIRST_ENV) or "on").strip().lower() != "off"
+
+
+def together_on(env: Mapping[str, str] | None = None) -> bool:
+    """Home and whole library searched at the same time (default), instead of the library only after home finds nothing."""
+    env = os.environ if env is None else env
+    return (env.get(TOGETHER_ENV) or "on").strip().lower() != "off"
+
+
+def library_extra(env: Mapping[str, str] | None = None) -> int:
+    """Passages only the whole library found, added after the home ones when home found something: PHARMALIGN_KA_LIBRARY_EXTRA, default 5."""
+    env = os.environ if env is None else env
+    try:
+        value = int(env.get(LIBRARY_EXTRA_ENV) or DEFAULT_LIBRARY_EXTRA)
+    except ValueError:
+        return DEFAULT_LIBRARY_EXTRA
+    return value if value >= 0 else DEFAULT_LIBRARY_EXTRA
 
 
 # A question about whether a law or rule still applies, or what replaced it. The answer is in a different law (the one that
@@ -160,7 +183,12 @@ async def _search(
 async def _search_local_first(
     query: str, purpose: str, call_tool: CallTool, tool_log: ToolLog, local: Sequence[str]
 ) -> list[tuple[dict, list[dict]]]:
-    """The home country first. The whole library only when that found nothing, or failed (an older server may refuse the filter)."""
+    """The home country first. The whole library only when that found nothing, or failed (an older server may refuse the filter).
+
+    With both scopes together, the two searches run at the same time and both rows come back, home first."""
+    if local and together_on():
+        home, library = await asyncio.gather(_search(query, purpose, call_tool, tool_log, local), _search(query, purpose, call_tool, tool_log))
+        return [home, library]
     first = await _search(query, purpose, call_tool, tool_log, local)
     if first[0]["hits"] or not local:
         return [first]
@@ -194,15 +222,33 @@ async def retrieve(
     out = Retrieved()
     anchors: set[str] = set()
     texts: set[str] = set()
-    for row, passages in (done for per_query in results for done in per_query):
-        out.searches.append(row)
-        for passage in passages:
-            if passage["anchor"] in anchors or passage["text"] in texts:
+    extra = library_extra()
+    library_rows: list[tuple[dict, list[dict]]] = []
+    for per_query in results:
+        home_found = per_query[0][0]["scope"] == "local" and per_query[0][0]["hits"] > 0
+        for row, passages in per_query:
+            out.searches.append(row)
+            if home_found and row["scope"] == "all":
+                library_rows.append((row, passages))  # after every home passage, and only a few
                 continue
-            anchors.add(passage["anchor"])
-            texts.add(passage["text"])
-            out.passages.append(passage)
+            _add(out, passages, anchors, texts)
+    for _, passages in library_rows:
+        _add(out, passages, anchors, texts, limit=extra)
     return out
+
+
+def _add(out: Retrieved, passages: list[dict], anchors: set[str], texts: set[str], limit: int | None = None) -> None:
+    """Appends the passages not already there (by anchor, then by text), at most `limit` new ones."""
+    added = 0
+    for passage in passages:
+        if limit is not None and added >= limit:
+            return
+        if passage["anchor"] in anchors or passage["text"] in texts:
+            continue
+        anchors.add(passage["anchor"])
+        texts.add(passage["text"])
+        out.passages.append(passage)
+        added += 1
 
 
 def _local_only_queries(retrieved: Retrieved) -> list[tuple[str, str]]:
