@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Optional, Sequence
 
@@ -24,6 +26,59 @@ from .embedding import Embedder, terms, vector_text
 from .keywords import bm25, fuse, tsquery
 
 APPROVED = ("approved", "approved_with_notes")
+
+# Query vectors, kept by embedder and text. One chat turn searches the same words more than once (home country, whole library,
+# a later turn on the same subject), and the vector of the same text from the same model is the same, so only the first costs a call.
+QUERY_CACHE_SIZE = 1024
+_query_vectors: OrderedDict[tuple, list[float]] = OrderedDict()
+_query_lock = threading.Lock()
+_in_flight: dict[tuple, asyncio.Future] = {}
+
+
+def _cache_key(embedder: Embedder, query: str) -> tuple:
+    return (embedder.name, getattr(embedder, "dims", None), query)
+
+
+def forget_query_vectors() -> None:
+    with _query_lock:
+        _query_vectors.clear()
+
+
+async def query_vector(embedder: Embedder, query: str) -> list[float]:
+    """The query's vector, from the cache when this embedder has seen the same text. Two searches of the same text at once share one call."""
+    key = _cache_key(embedder, query)
+    with _query_lock:
+        if key in _query_vectors:
+            _query_vectors.move_to_end(key)
+            return _query_vectors[key]
+    waiting = _in_flight.get(key)
+    if waiting is not None and waiting.get_loop() is asyncio.get_running_loop():
+        try:
+            return await asyncio.shield(waiting)
+        except asyncio.CancelledError:
+            if not waiting.cancelled():
+                raise  # this search itself was cancelled
+            # the search we waited for was cancelled: make the call ourselves
+    future: asyncio.Future = asyncio.get_running_loop().create_future()
+    _in_flight[key] = future
+    try:
+        vector = (await asyncio.to_thread(embedder.embed_query, [query]))[0]
+    except asyncio.CancelledError:
+        future.cancel()
+        raise
+    except BaseException as error:
+        future.set_exception(error)
+        future.exception()  # read here, so a failure nobody else waited for is not reported as unread
+        raise
+    finally:
+        if _in_flight.get(key) is future:
+            del _in_flight[key]
+    with _query_lock:
+        _query_vectors[key] = vector
+        while len(_query_vectors) > QUERY_CACHE_SIZE:
+            _query_vectors.popitem(last=False)
+    future.set_result(vector)
+    return vector
 
 
 def like_contains(term: str) -> str:
@@ -146,7 +201,7 @@ def _hit(row: Any, score: float) -> m.KbHit:
 
 
 async def search(db: AsyncSession, scope: Scope, query: str, embedder: Embedder, top_k: int = 10) -> Found:
-    qvec = (await asyncio.to_thread(embedder.embed_query, [query]))[0]
+    qvec = await query_vector(embedder, query)
     query_terms = set(terms(query))
     query_arabic = is_arabic(query)
     requirement = scope.purpose == "requirement"
@@ -211,7 +266,7 @@ async def agent_search(conn, query: str, embedder: Embedder, top_k: int = 10, re
                        document_ids: Optional[Sequence[str]] = None, countries: Optional[Sequence[str]] = None) -> Found:
     """The same ranking for an agent, through the agent_read views only. The run's tenant and case are set on the connection by the tool server,
     and the views show nothing else: the pinned snapshot, approved versions that passed the gate."""
-    qvec = vector_text((await asyncio.to_thread(embedder.embed_query, [query]))[0])
+    qvec = vector_text(await query_vector(embedder, query))
     view = "agent_read.kb_requirement_chunk" if requirement else "agent_read.kb_chunk"
     docs, where, scope = _agent_scope(document_ids, countries)
     sql = f"""
