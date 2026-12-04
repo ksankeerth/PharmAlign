@@ -146,17 +146,18 @@ def _filter_sql(scope: Scope, any_status: bool) -> tuple[str, dict]:
 
 async def _ranked(db: AsyncSession, scope: Scope, any_status: bool, embedder: Embedder, qvec: Sequence[float], limit: int) -> tuple[list[Any], int]:
     candidates, params = _filter_sql(scope, any_status)
-    count_sql = f"SELECT count(*) FROM ({candidates}) c"
-    searched = (await db.execute(text(count_sql), params)).scalar_one()
-    # MATERIALIZED: the filter is settled before any ranking starts.
+    # MATERIALIZED: the filter is settled before any ranking starts. The count of that set comes back on every ranked row.
     sql = f"""
         WITH cand AS MATERIALIZED ({candidates})
-        SELECT c.*, 1 - (e.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score
+        SELECT c.*, 1 - (e.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score, (SELECT count(*) FROM cand) AS searched_count
         FROM cand c JOIN chunk_embedding e ON e.chunk_id = c.chunk_id AND e.model = :model
         ORDER BY e.embedding <=> CAST(CAST(:q AS text) AS vector), c.chunk_id
         LIMIT :limit
     """
     rows = (await db.execute(text(sql), {**params, "q": vector_text(qvec), "model": embedder.name, "limit": limit})).mappings().all()
+    if rows:
+        return list(rows), rows[0]["searched_count"]
+    searched = (await db.execute(text(f"SELECT count(*) FROM ({candidates}) c"), params)).scalar_one()
     return list(rows), searched
 
 
@@ -272,13 +273,14 @@ async def agent_search(conn, query: str, embedder: Embedder, top_k: int = 10, re
     sql = f"""
         WITH cand AS MATERIALIZED (SELECT * FROM {view}{where})
         SELECT c.anchor AS chunk_id, c.document_id, c.title, c.issuer, c.country AS jurisdiction, c.legal_status, c.authority_level, c.article, c.page, c.text,
-               c.section_path, 1 - (v.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score
+               c.section_path, 1 - (v.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score, (SELECT count(*) FROM cand) AS candidates
         FROM cand c JOIN agent_read.kb_chunk_vector v ON v.anchor = c.anchor AND v.model = :model
         ORDER BY v.embedding <=> CAST(CAST(:q AS text) AS vector), c.anchor
         LIMIT :limit
     """
     rows = (await conn.execute(text(sql), {"q": qvec, "model": embedder.name, "limit": top_k + 25, **scope})).mappings().all()
-    candidates = (await conn.execute(text(f"SELECT count(*) FROM {view}{where}"), scope)).scalar_one()
+    # the count comes with the ranked rows, from the same filtered set; only a search with no ranked row asks for it on its own
+    candidates = rows[0]["candidates"] if rows else (await conn.execute(text(f"SELECT count(*) FROM {view}{where}"), scope)).scalar_one()
     query_terms = set(terms(query))
     query_arabic = is_arabic(query)
     hits = [_hit({**r, "jurisdiction": r["jurisdiction"] or "-"}, r["score"]) for r in rows if float(r["score"]) >= embedder.min_score and _supported(query_terms, r, query_arabic)][:top_k]
