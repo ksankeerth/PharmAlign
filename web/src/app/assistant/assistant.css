@@ -198,6 +198,12 @@
   color: var(--accent);
   flex: none;
 }
+.as-timing {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
 .as-wait-s {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;

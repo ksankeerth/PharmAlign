@@ -12,6 +12,8 @@ export interface Turn {
   done: boolean;
   /** When the question was sent (ms), for the elapsed-time clock on a slow answer. */
   startedAt?: number;
+  /** When the last event came (ms), for the small "answered in" line. */
+  finishedAt?: number;
   error?: unknown;
 }
 

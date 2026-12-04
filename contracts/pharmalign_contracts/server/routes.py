@@ -3,7 +3,7 @@ from typing import Annotated, Literal, Union
 
 from pydantic import Field, TypeAdapter
 
-from ..agents.knowledge_assistant import DraftComment, ErrorEvent, NoSource, NotAvailable, TextDelta, TurnRequest, UsageEvent
+from ..agents.knowledge_assistant import DraftComment, ErrorEvent, NoSource, NotAvailable, StatusEvent, TextDelta, TurnRequest, UsageEvent
 from ..common import CONTRACT_VERSION, Evidence, Health, Identifier, Strict
 from ..spec import ApiDoc, Q, R
 from . import models as m
@@ -36,7 +36,7 @@ class ServerMessage(Strict):
 
 
 ServerAssistantEvent = Annotated[
-    Union[TextDelta, ServerMessage, DraftComment, NotAvailable, NoSource, UsageEvent, ErrorEvent],
+    Union[TextDelta, ServerMessage, DraftComment, NotAvailable, NoSource, UsageEvent, ErrorEvent, StatusEvent],
     Field(discriminator="type"),
 ]
 

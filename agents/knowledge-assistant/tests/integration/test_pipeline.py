@@ -67,6 +67,12 @@ class Pipe(Chat):
     def kinds(self, events):
         return [e["type"] for e in events]
 
+    async def turn(self, session_id: str, message: str, **extra) -> list[dict]:
+        """The turn's events without the status lines, which most tests do not look at. They are kept in `statuses`."""
+        events = await super().turn(session_id, message, **extra)
+        self.statuses = [e for e in events if e["type"] == "status"]
+        return [e for e in events if e["type"] != "status"]
+
 
 @asynccontextmanager
 async def pipe(classifier_script: list, answer_script: list, fake: FakeCase | None = None, case_script: list | None = None,
@@ -887,3 +893,28 @@ async def test_with_light_first_off_the_full_model_answers(monkeypatch):
     async with pipe([classified()], [VALID_ANSWER], light_script=[VALID_ANSWER]) as p:
         await ask(p)
     assert p.light.calls == 0 and p.answerer.calls == 1
+
+
+# ------------------------------------------------------------------ what the person sees while the turn runs
+
+
+async def test_status_lines_come_first_in_order_and_hold_no_answer_text():
+    async with pipe([classified()], [VALID_ANSWER]) as p:
+        sid = await p.open(False, TOKEN)
+        r = await p.client.post(f"/sessions/{sid}/turns", json={"message": VALID_Q}, headers=HEADERS)
+    events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+    kinds = [e["type"] for e in events]
+    statuses = [e for e in events if e["type"] == "status"]
+    assert [e["stage"] for e in statuses] == ["understanding", "searching", "writing", "checking"]
+    assert kinds[: len(statuses)] == ["status"] * len(statuses)  # every status before any of the answer
+    assert all(isinstance(e["seconds"], (int, float)) and e["seconds"] >= 0 for e in statuses)
+    assert [e["seconds"] for e in statuses] == sorted(e["seconds"] for e in statuses)
+    for e in statuses:
+        EVENT_ADAPTER.validate_python(e)
+        assert set(e) == {"type", "stage", "seconds"}
+
+
+async def test_a_fixed_reply_only_says_it_is_reading_the_question():
+    async with pipe([classified(kind="small_talk", parts=())], []) as p:
+        await ask(p, "hello there")
+    assert [e["stage"] for e in p.statuses] == ["understanding"]

@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -93,6 +94,22 @@ def _write_log(path: str | Path, record: dict) -> None:
         log.warning("turn log not written: %s", error)
 
 
+def _status_sender(on_status: Callable[[str, float], None] | None, started: float) -> Callable[[str], None]:
+    """Tells the caller which step the turn is on, once per change. Never fails the turn."""
+    last: list[str] = []
+
+    def send(stage: str) -> None:
+        if on_status is None or (last and last[-1] == stage):
+            return
+        last.append(stage)
+        try:
+            on_status(stage, round(time.monotonic() - started, 1))
+        except Exception as error:  # a status line is only a courtesy
+            log.warning("status not sent: %s", error)
+
+    return send
+
+
 def light_fits(route: Route, retrieved: Retrieved) -> bool:
     """A simple question the lighter answer model tries first: one part, about the law in force now, no decision preface, and a
     short list of passages. Anything else goes to the full answer model, as before."""
@@ -141,6 +158,7 @@ async def run_knowledge_turn(
     call_tool: CallTool,
     turn_log_path: str | Path | None = None,
     light: ModelChain | None = None,
+    on_status: Callable[[str, float], None] | None = None,
 ) -> tuple[list[dict], Usage | None, ErrorEvent | None]:
     """Runs one turn. Returns the events to stream, the usage, and the error (if the turn failed).
 
@@ -156,6 +174,7 @@ async def run_knowledge_turn(
         "steps_ms": {}, "prefetch": "none", "answer_tier": None,
     }
     deadline = started + TURN_BUDGET_SECONDS
+    rec["_status"] = _status_sender(on_status, started)
     last_turn = held.history[-1] if held.history else None
     try:
         events, error = await _run(held, request, classifier, answerer, call_tool, models, retrieved, rec, deadline, light)
@@ -174,7 +193,7 @@ async def run_knowledge_turn(
             ]
             rec["models"] = [c.as_log() for c in models]
             rec["ms"] = round((time.monotonic() - started) * 1000)
-            _write_log(turn_log_path, rec)
+            _write_log(turn_log_path, {k: v for k, v in rec.items() if not k.startswith("_")})
 
 
 async def _run(
@@ -184,6 +203,7 @@ async def _run(
     # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route. The search of the message as written
     # starts now, beside the classifier; step 3 uses it only if the classified turn asks for that same search.
     prefetch = _maybe_prefetch(held, request.message, call_tool)
+    rec["_status"]("understanding")
     since = time.monotonic()
     understood = await understand(request.message, held.history, classifier)
     _took(rec, "understand", since)
@@ -207,6 +227,7 @@ async def _run(
     calls_before = len(held.log.calls)
     # a picked suggestion has no words of its own worth searching ("yes")
     own_words = None if understood.how == "suggestion_pick" else request.message
+    rec["_status"]("searching")
     since = time.monotonic()
     found = await retrieve(route.parts, route.history_wanted, call_tool, held.log, own_words, route.search_all,
                            prefetch if own_words else None)
@@ -232,6 +253,7 @@ async def _run(
     if wants_widen:
         purpose = "context" if route.history_wanted else "requirement"
         seen = len(retrieved.passages)
+        rec["_status"]("searching")
         since = time.monotonic()
         ran = await widen(retrieved, call_tool, held.log, purpose)
         _took(rec, "widen", since)
@@ -286,6 +308,7 @@ async def _attempt(
             rec["budget_cut"] = "retry"
             break
         rec["retries"] = attempt
+        rec["_status"]("writing")
         since = time.monotonic()
         try:
             out, result = await answering.answer(route.parts, retrieved, route.history_wanted, answerer, reason, calls=models, style=route.style, deadline=deadline)
@@ -310,6 +333,7 @@ async def _attempt(
                 rec["check_error"] = reason
                 continue
             return Attempt("no_source", suggestions=list(out.suggestions))
+        rec["_status"]("checking")
         since = time.monotonic()
         try:
             candidate = await _checked(held, request, route, out, retrieved, call_tool, rec, calls_before, history, hard=attempt == RETRIES)
@@ -331,6 +355,7 @@ async def _try_light(
     if deadline - time.monotonic() < WIDEN_MIN_SECONDS:  # no room left for the full model after it: go to the full model now
         return None
     rec["answer_tier"] = "light"
+    rec["_status"]("writing")
     since = time.monotonic()
     try:
         out, result = await answering.answer(route.parts, retrieved, route.history_wanted, light, None, calls=models, style=route.style, deadline=deadline)
@@ -342,6 +367,7 @@ async def _try_light(
     if answering.is_no_source(out):
         rec["light_result"] = "no_source"  # the full model decides whether nothing answers
         return None
+    rec["_status"]("checking")
     since = time.monotonic()
     try:
         candidate = await _checked(held, request, route, out, retrieved, call_tool, rec, calls_before, history, hard=False)

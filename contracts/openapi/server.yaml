@@ -16047,6 +16047,7 @@ components:
           message: '#/components/schemas/ServerMessage'
           no_source: '#/components/schemas/NoSource'
           not_available: '#/components/schemas/NotAvailable'
+          status: '#/components/schemas/StatusEvent'
           text_delta: '#/components/schemas/TextDelta'
           usage: '#/components/schemas/UsageEvent'
         propertyName: type
@@ -16058,6 +16059,7 @@ components:
       - $ref: '#/components/schemas/NoSource'
       - $ref: '#/components/schemas/UsageEvent'
       - $ref: '#/components/schemas/ErrorEvent'
+      - $ref: '#/components/schemas/StatusEvent'
       description: One server-sent event.
     ServerHealthDetails:
       additionalProperties: false
@@ -17201,6 +17203,35 @@ components:
       - title
       - text
       title: StagedNotice
+      type: object
+    StatusEvent:
+      additionalProperties: false
+      description: 'What the agent is doing now, sent while a turn runs and before any answer. It says nothing about
+        the answer itself, so
+
+        the caller shows it and does not store it. `seconds` counts from the start of the turn on the agent.'
+      properties:
+        type:
+          const: status
+          default: status
+          title: Type
+          type: string
+        stage:
+          enum:
+          - understanding
+          - searching
+          - writing
+          - checking
+          title: Stage
+          type: string
+        seconds:
+          minimum: 0
+          title: Seconds
+          type: number
+      required:
+      - stage
+      - seconds
+      title: StatusEvent
       type: object
     TextDelta:
       additionalProperties: false

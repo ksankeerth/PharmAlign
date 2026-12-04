@@ -24,11 +24,12 @@ from google.adk.tools.mcp_tool import McpToolset
 from pharmalign_agent_common import SessionSpec, Settings, ToolLog, build_session_router
 from pharmalign_agent_common import scripted
 from pharmalign_agent_common.routes import _json, _problem
-from pharmalign_agent_common.sessions import MAX_SESSIONS, SESSION_TTL, TOO_SLOW, _sse, keepalive
+from pharmalign_agent_common.sessions import KEEPALIVE_LINE, MAX_SESSIONS, SESSION_TTL, TOO_SLOW, _sse
 from pharmalign_contracts.agents.knowledge_assistant import (
     ErrorEvent,
     SessionCreate,
     SessionCreated,
+    StatusEvent,
     TurnRequest,
     UsageEvent,
 )
@@ -51,6 +52,29 @@ PIPELINE_MCP_TIMEOUT = 30.0  # a live search takes 6-9 s on the eval server, and
 def pipeline_settings(settings: Settings) -> Settings:
     """The settings for the pipeline's own toolset: a longer MCP timeout than common's 10 s. Case sessions keep theirs."""
     return replace(settings, mcp_timeout_seconds=float(os.getenv("PHARMALIGN_KA_MCP_TIMEOUT") or PIPELINE_MCP_TIMEOUT))
+
+
+async def _while_working(task: asyncio.Future, statuses: "asyncio.Queue[dict]", every: float | None) -> AsyncIterator[str]:
+    """Each status as the turn reaches it, and a keepalive comment when nothing was sent for `every` seconds. The answer
+    itself is never in here: it is sent only after the turn ends and its checks passed.
+
+    If the caller goes away first (the generator is closed), the task is cancelled, so no work goes on for nobody."""
+    try:
+        while not task.done() or not statuses.empty():
+            if not statuses.empty():
+                yield _sse(statuses.get_nowait())
+                continue
+            getter = asyncio.ensure_future(statuses.get())
+            done, _ = await asyncio.wait({task, getter}, timeout=every, return_when=asyncio.FIRST_COMPLETED)
+            if getter in done:
+                yield _sse(getter.result())
+                continue
+            getter.cancel()
+            if not done and every is not None:
+                yield KEEPALIVE_LINE
+    finally:
+        if not task.done():
+            task.cancel()
 
 
 def _endpoint(router: APIRouter, path: str, method: str):
@@ -146,6 +170,11 @@ def build_pipeline_router(
         except ValueError as exc:
             return _problem(422, "contract_violation", "The request breaks the contract.", str(exc))
 
+        statuses: asyncio.Queue[dict] = asyncio.Queue()
+
+        def on_status(stage: str, seconds: float) -> None:
+            statuses.put_nowait(StatusEvent(stage=stage, seconds=seconds).model_dump(mode="json"))
+
         async def work() -> tuple[list[dict], object, ErrorEvent | None]:
             out: list[dict] = []
             usage = None
@@ -156,6 +185,7 @@ def build_pipeline_router(
                         held, turn_request, chain("classifier"), chain("answer"),
                         make_call_tool(held.toolset), turn_log_path,
                         light=chain("answer_light") if light_first_on() and (light_answerer is not None or answerer is None) else None,
+                        on_status=on_status,
                     )
             except asyncio.CancelledError:
                 raise
@@ -168,8 +198,8 @@ def build_pipeline_router(
         async def events() -> AsyncIterator[str]:
             async with held.lock:  # one turn at a time per session
                 task = asyncio.ensure_future(work())
-                async for beat in keepalive(task, spec.keepalive_seconds):
-                    yield beat
+                async for line in _while_working(task, statuses, spec.keepalive_seconds):
+                    yield line
                 out, usage, error = task.result()
                 for event in out:
                     yield _sse(event)

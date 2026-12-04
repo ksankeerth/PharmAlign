@@ -9,6 +9,7 @@ import { Button, Callout, ErrorState, Icon, LEGAL_LABEL, Pill, Select, TextArea 
 import { useFocusTrap } from "../../components/useFocusTrap";
 import { useApi } from "../../hooks/useApi";
 import { checkStarters } from "../../lib/assistantStarters";
+import { seconds, stepTimes } from "../../lib/assistantTimings";
 import { CHECK_STATUS_LABEL } from "../../lib/labels";
 import { useSession } from "../session";
 import { type ChatKey, type Turn, useAssistant } from "./AssistantContext";
@@ -34,6 +35,18 @@ const NOT_AVAILABLE: Record<string, string> = {
 const CASE_VIEWS = ["case_officer", "decision_maker", "auditor"];
 type Message = Extract<AssistantEvent, { type: "message" }>;
 type NoSource = Extract<AssistantEvent, { type: "no_source" }>;
+type Status = Extract<AssistantEvent, { type: "status" }>;
+type Stage = Status["stage"];
+
+/** What the agent is doing, as it says so while it works. */
+const STAGE_LABEL: Record<Stage, string> = {
+  understanding: "Reading your question\u2026",
+  searching: "Searching the knowledge base\u2026",
+  writing: "Writing the answer\u2026",
+  checking: "Checking the sources\u2026",
+};
+/** The same steps, short, for the timing line under an answer. */
+const STAGE_SHORT: Record<Stage, string> = { understanding: "reading", searching: "search", writing: "writing", checking: "checks" };
 
 function FinalText({ text }: { text: string }) {
   const { lead, rest } = splitLead(text);
@@ -106,8 +119,8 @@ function NoSourceCard({ event, question, canSeeGaps, onRephrase }: { event: NoSo
   );
 }
 
-/** Seconds since the question was sent. A case question can take up to 75 s, so the wait shows a clock. */
-function WaitClock({ since, inCase }: { since: number; inCase: boolean }) {
+/** Seconds since the question was sent, and the step the agent says it is on. A case question can take up to 75 s, so the wait shows a clock. */
+function WaitClock({ since, inCase, stage }: { since: number; inCase: boolean; stage?: Stage }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -120,7 +133,7 @@ function WaitClock({ since, inCase }: { since: number; inCase: boolean }) {
         <span className="as-wait-ic" aria-hidden="true">
           <Icon name="loader" size={14} spin />
         </span>
-        {inCase ? "Reading the case\u2026" : "Searching the knowledge base\u2026"} <span className="as-wait-s">{s} s</span>
+        {stage ? STAGE_LABEL[stage] : inCase ? "Reading the case\u2026" : "Searching the knowledge base\u2026"} <span className="as-wait-s">{s} s</span>
       </span>
       {inCase ? (
         <>
@@ -131,6 +144,25 @@ function WaitClock({ since, inCase }: { since: number; inCase: boolean }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A small line under a finished answer: how long it took, and each step's share when the agent said which step it was on. */
+function TurnTimings({ turn }: { turn: Turn }) {
+  if (!turn.startedAt || !turn.finishedAt) return null;
+  const total = Math.max(0, (turn.finishedAt - turn.startedAt) / 1000);
+  const statuses = turn.events.filter((e): e is Status => e.type === "status");
+  const steps = stepTimes(statuses, total);
+  return (
+    <p className="as-timing" aria-label={`Answered in ${seconds(total)}`}>
+      Answered in {seconds(total)}
+      {steps.map((s) => (
+        <span key={s.stage}>
+          {" \u00B7 "}
+          {STAGE_SHORT[s.stage]} {seconds(s.seconds)}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -172,6 +204,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
   const onlyLaw = final ? final.citations.length > 0 && final.citations.every((c) => c.source !== "case_file") : false;
   const suggestions = final?.suggestions ?? none?.suggestions ?? [];
   const waiting = !turn.done && !final && !none && !streamed && !others.length;
+  const stage = [...turn.events].reverse().find((e): e is Status => e.type === "status")?.stage;
   return (
     <div className="as-answer" aria-busy={!turn.done}>
       {final && inCase ? (
@@ -190,7 +223,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
         )
       ) : null}
       {final ? <FinalText text={final.text} /> : streamed && !none ? <p className="as-text">{streamed}<span className="as-caret" aria-hidden="true" /></p> : null}
-      {waiting ? <WaitClock since={turn.startedAt ?? Date.now()} inCase={inCase} /> : null}
+      {waiting ? <WaitClock since={turn.startedAt ?? Date.now()} inCase={inCase} stage={stage} /> : null}
       {final ? <LawTimeline citations={final.citations} /> : null}
       {final?.citations.length ? (
         <div className="as-sources">
@@ -230,6 +263,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
           Try again
         </Button>
       ) : null}
+      {turn.done && (final || none) ? <TurnTimings turn={turn} /> : null}
       {turn.done && latest ? <Suggestions items={suggestions} onAsk={onAsk} disabled={busy} /> : null}
     </div>
   );
@@ -302,7 +336,7 @@ export function AssistantDock() {
       for await (const ev of api.sendAssistantTurn(session, { message: trimmed, focus: asked })) {
         update((t) => ({ ...t, events: [...t.events, ev] }));
       }
-      update((t) => ({ ...t, done: true }));
+      update((t) => ({ ...t, done: true, finishedAt: Date.now() }));
     } catch (e) {
       update((t) => ({ ...t, done: true, error: e }));
     }
