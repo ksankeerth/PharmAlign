@@ -34,7 +34,7 @@ from pharmalign_contracts.agents.knowledge_assistant import (
 )
 from pharmalign_contracts.common import CONTRACT_HEADER, CONTRACT_VERSION, Health
 
-from app.chat.models import ModelChain, chain_from_env
+from app.chat.models import ModelChain, chain_from_env, light_first_on
 from app.chat.pipeline import PipelineSession, run_knowledge_turn
 from app.chat.retrieve import CallTool, mcp_call_tool, session_toolset
 
@@ -66,6 +66,7 @@ def build_pipeline_router(
     *,
     classifier: ModelChain | None = None,
     answerer: ModelChain | None = None,
+    light_answerer: ModelChain | None = None,
     case_model: BaseLlm | None = None,
     call_tool_factory: CallToolFactory | None = None,
     turn_log_path: str | None = None,
@@ -82,7 +83,7 @@ def build_pipeline_router(
     case_turn = _endpoint(case_router, spec.path + "/{session_id}/turns", "POST")
 
     def chain(role: str) -> ModelChain:
-        given = classifier if role == "classifier" else answerer
+        given = {"classifier": classifier, "answer": answerer, "answer_light": light_answerer}.get(role)
         if given is not None:
             return given
         if role not in chains:
@@ -154,6 +155,7 @@ def build_pipeline_router(
                     out, usage, error = await run_knowledge_turn(
                         held, turn_request, chain("classifier"), chain("answer"),
                         make_call_tool(held.toolset), turn_log_path,
+                        light=chain("answer_light") if light_first_on() and (light_answerer is not None or answerer is None) else None,
                     )
             except asyncio.CancelledError:
                 raise

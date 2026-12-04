@@ -44,6 +44,7 @@ from app.rules import check_turn
 log = logging.getLogger(__name__)
 
 HISTORY_KEPT = 20
+LIGHT_MAX_PASSAGES = 15  # a simple question with more passages than this goes straight to the full answer model
 PREFETCH_ENV = "PHARMALIGN_KA_PREFETCH"
 _unused: set[asyncio.Task] = set()  # early searches the turn did not use, kept until they end
 RETRIES = 1
@@ -92,6 +93,15 @@ def _write_log(path: str | Path, record: dict) -> None:
         log.warning("turn log not written: %s", error)
 
 
+def light_fits(route: Route, retrieved: Retrieved) -> bool:
+    """A simple question the lighter answer model tries first: one part, about the law in force now, no decision preface, and a
+    short list of passages. Anything else goes to the full answer model, as before."""
+    return (
+        len(route.parts) == 1 and not route.history_wanted and not is_status_question(route.parts) and route.preface is None
+        and 0 < len(retrieved.passages) <= LIGHT_MAX_PASSAGES
+    )
+
+
 def prefetch_on() -> bool:
     return (os.environ.get(PREFETCH_ENV) or "on").strip().lower() != "off"
 
@@ -130,6 +140,7 @@ async def run_knowledge_turn(
     answerer: ModelChain,
     call_tool: CallTool,
     turn_log_path: str | Path | None = None,
+    light: ModelChain | None = None,
 ) -> tuple[list[dict], Usage | None, ErrorEvent | None]:
     """Runs one turn. Returns the events to stream, the usage, and the error (if the turn failed).
 
@@ -142,12 +153,12 @@ async def run_knowledge_turn(
         "parts": [], "history_wanted": False, "english": None, "fail_open": False, "route": "error",
         "searches": [], "widened": False, "retries": 0, "check_error": None, "citations": [], "answer_model": None,
         "how": None, "found": None, "style": "none", "sources_named": [], "search_all": False, "budget_cut": None,
-        "steps_ms": {}, "prefetch": "none",
+        "steps_ms": {}, "prefetch": "none", "answer_tier": None,
     }
     deadline = started + TURN_BUDGET_SECONDS
     last_turn = held.history[-1] if held.history else None
     try:
-        events, error = await _run(held, request, classifier, answerer, call_tool, models, retrieved, rec, deadline)
+        events, error = await _run(held, request, classifier, answerer, call_tool, models, retrieved, rec, deadline, light)
         return events, _usage(models, len(retrieved.searches)), error
     finally:
         if not held.history or held.history[-1] is last_turn:  # the turn failed: the next message still has context
@@ -168,7 +179,7 @@ async def run_knowledge_turn(
 
 async def _run(
     held: PipelineSession, request: TurnRequest, classifier: ModelChain, answerer: ModelChain, call_tool: CallTool,
-    models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], deadline: float,
+    models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], deadline: float, light: ModelChain | None = None,
 ) -> tuple[list[dict], ErrorEvent | None]:
     # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route. The search of the message as written
     # starts now, beside the classifier; step 3 uses it only if the classified turn asks for that same search.
@@ -211,7 +222,8 @@ async def _run(
         return _done(held, request, ta, "no_source"), None
 
     # 4 answer and 5 check; when the model finds no answer in the home sources, widen to the whole library once
-    first = await _attempt(held, request, route, answerer, call_tool, models, retrieved, rec, calls_before, deadline)
+    light_first = light if light is not None and light_fits(route, retrieved) else None
+    first = await _attempt(held, request, route, answerer, call_tool, models, retrieved, rec, calls_before, deadline, light_first)
     last = first
     wants_widen = first.status == "no_source" and not route.search_all and local_first_on() and can_widen(retrieved)
     if wants_widen and deadline - time.monotonic() < WIDEN_MIN_SECONDS:
@@ -255,11 +267,20 @@ class Attempt:
 async def _attempt(
     held: PipelineSession, request: TurnRequest, route: Route, answerer: ModelChain, call_tool: CallTool,
     models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], calls_before: int,
-    deadline: float,
+    deadline: float, light: ModelChain | None = None,
 ) -> Attempt:
-    """Up to RETRIES + 1 answer calls on the passages found so far, each checked; a refused answer is retried with the reason."""
+    """Up to RETRIES + 1 answer calls on the passages found so far, each checked; a refused answer is retried with the reason.
+
+    With `light`, a simple question is first put to the lighter model, once. Its answer is kept only when it is a message that
+    passes every check. Anything else (no_source, a refused answer, bad JSON, a busy or failed model) goes on to the full
+    answer model with its usual tries, so the checks the person relies on are never weaker than without it."""
     reason: str | None = None
     history = route.history_wanted or is_status_question(route.parts)  # a status question may cite the old law next to its status
+    if light is not None:
+        kept = await _try_light(held, request, route, light, call_tool, models, retrieved, rec, calls_before, deadline, history)
+        if kept is not None:
+            return kept
+    rec["answer_tier"] = "full"
     for attempt in range(RETRIES + 1):
         if attempt and deadline - time.monotonic() < RETRY_MIN_SECONDS:
             rec["budget_cut"] = "retry"
@@ -291,17 +312,7 @@ async def _attempt(
             return Attempt("no_source", suggestions=list(out.suggestions))
         since = time.monotonic()
         try:
-            candidate = answering.to_turn_answer(out, retrieved, route.preface, topics.suggestions_for(route.parts), hard=attempt == RETRIES)
-            check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)
-            # the server checks each quote against its whole document: look at the rest of it, and widen a quote that repeats
-            chunks, checks = await quotes.document_chunks(candidate, retrieved.passages, call_tool, held.log)
-            retrieved.searches.extend(checks)
-            candidate, changes = quotes.repair(candidate, chunks, request.message)
-            if changes:
-                rec["quotes_repaired"] = rec.get("quotes_repaired", []) + changes
-                check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)  # still word for word from a tool's text
-            if problem := answering.citation_problems(candidate, request.message, chunks):
-                raise ValueError(problem)
+            candidate = await _checked(held, request, route, out, retrieved, call_tool, rec, calls_before, history, hard=attempt == RETRIES)
         except ValueError as bad:
             _took(rec, "check", since)
             reason = str(bad)
@@ -310,6 +321,58 @@ async def _attempt(
         _took(rec, "check", since)
         return Attempt("answer", ta=candidate)
     return Attempt("failed", reason=reason)
+
+
+async def _try_light(
+    held: PipelineSession, request: TurnRequest, route: Route, light: ModelChain, call_tool: CallTool,
+    models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], calls_before: int, deadline: float, history: bool,
+) -> Attempt | None:
+    """One call to the lighter answer model. A checked message is returned; None means: ask the full model."""
+    if deadline - time.monotonic() < WIDEN_MIN_SECONDS:  # no room left for the full model after it: go to the full model now
+        return None
+    rec["answer_tier"] = "light"
+    since = time.monotonic()
+    try:
+        out, result = await answering.answer(route.parts, retrieved, route.history_wanted, light, None, calls=models, style=route.style, deadline=deadline)
+    except (AllModelsBusy, ModelFailed, ValueError) as failed:
+        _took(rec, "answer", since)
+        rec["light_result"] = type(failed).__name__
+        return None
+    _took(rec, "answer", since)
+    if answering.is_no_source(out):
+        rec["light_result"] = "no_source"  # the full model decides whether nothing answers
+        return None
+    since = time.monotonic()
+    try:
+        candidate = await _checked(held, request, route, out, retrieved, call_tool, rec, calls_before, history, hard=False)
+    except ValueError as bad:
+        _took(rec, "check", since)
+        rec["light_result"] = "refused: " + str(bad)[:200]
+        return None
+    _took(rec, "check", since)
+    rec["light_result"] = "kept"
+    rec["answer_model"] = result.model
+    rec["found"] = out.found[:300]
+    return Attempt("answer", ta=candidate)
+
+
+async def _checked(
+    held: PipelineSession, request: TurnRequest, route: Route, out: Any, retrieved: Retrieved, call_tool: CallTool,
+    rec: dict[str, Any], calls_before: int, history: bool, hard: bool,
+) -> TurnAnswer:
+    """The answer as it will be streamed, after every check. Raises ValueError with the reason when a check refuses it."""
+    candidate = answering.to_turn_answer(out, retrieved, route.preface, topics.suggestions_for(route.parts), hard=hard)
+    check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)
+    # the server checks each quote against its whole document: look at the rest of it, and widen a quote that repeats
+    chunks, checks = await quotes.document_chunks(candidate, retrieved.passages, call_tool, held.log)
+    retrieved.searches.extend(checks)
+    candidate, changes = quotes.repair(candidate, chunks, request.message)
+    if changes:
+        rec["quotes_repaired"] = rec.get("quotes_repaired", []) + changes
+        check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)  # still word for word from a tool's text
+    if problem := answering.citation_problems(candidate, request.message, chunks):
+        raise ValueError(problem)
+    return candidate
 
 
 def _fixed(held: PipelineSession, request: TurnRequest, route: Route) -> list[dict]:
