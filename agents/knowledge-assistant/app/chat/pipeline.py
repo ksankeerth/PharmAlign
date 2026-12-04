@@ -358,7 +358,8 @@ async def _try_light(
     rec["_status"]("writing")
     since = time.monotonic()
     try:
-        out, result = await answering.answer(route.parts, retrieved, route.history_wanted, light, None, calls=models, style=route.style, deadline=deadline)
+        out, result = await answering.answer(route.parts, retrieved, route.history_wanted, light, None, calls=models, style=route.style,
+                                             deadline=deadline, timeout=answering.LIGHT_TIMEOUT_SECONDS)
     except (AllModelsBusy, ModelFailed, ValueError) as failed:
         _took(rec, "answer", since)
         rec["light_result"] = type(failed).__name__
