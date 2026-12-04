@@ -48,16 +48,10 @@ const STAGE_LABEL: Record<Stage, string> = {
 /** The same steps, short, for the timing line under an answer. */
 const STAGE_SHORT: Record<Stage, string> = { understanding: "reading", searching: "search", writing: "writing", checking: "checks" };
 
+/** The answer at body size, as one block. It used to lead with its first sentence in the 34 px serif, which made a short
+ * answer look like a heading and could cut a sentence at an abbreviation ("Art. 5"). */
 function FinalText({ text }: { text: string }) {
-  const { lead, rest } = splitLead(text);
-  return lead ? (
-    <>
-      <p className="serif as-lead">{lead}</p>
-      <p className="as-text">{rest}</p>
-    </>
-  ) : (
-    <p className="as-text">{text}</p>
-  );
+  return <p className="as-text">{text}</p>;
 }
 
 function Suggestions({ items, onAsk, disabled }: { items: string[]; onAsk: (q: string) => void; disabled: boolean }) {
@@ -83,7 +77,7 @@ function NoSourceCard({ event, question, canSeeGaps, onRephrase }: { event: NoSo
   const searched = event.searches_tried.map((t) => t.search).filter(Boolean);
   return (
     <section className="as-nosource" aria-label="No source found">
-      <p className="serif as-nosource-head">No source in force answers this.</p>
+      <p className="as-nosource-head">No source in force answers this.</p>
       {event.detail ? <p className="as-nosource-detail">{event.detail}</p> : null}
       {searched.length ? <p className="sub as-nosource-searched">Searched: {searched.map((q) => `\u201C${q}\u201D`).join(", ")}.</p> : null}
       <details className="as-tried">
@@ -164,12 +158,6 @@ function TurnTimings({ turn }: { turn: Turn }) {
       ))}
     </p>
   );
-}
-
-/** The answer's first short sentence leads in the serif face, as on the board. */
-function splitLead(text: string): { lead: string | null; rest: string } {
-  const m = text.match(/^(.{4,90}?[.!?])\s+(\S[\s\S]*)$/);
-  return m ? { lead: m[1], rest: m[2] } : { lead: null, rest: text };
 }
 
 /** Old and new law side by side when an answer cites both. Dates are not in the API yet. */
