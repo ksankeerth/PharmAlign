@@ -28,6 +28,7 @@ from google.adk.tools.mcp_tool import McpToolset
 from pharmalign_agent_common import Settings, ToolLog
 from pharmalign_agent_common.evidence import _payload
 from pharmalign_agent_common.runner import toolset_for
+from pharmalign_contracts.agents.knowledge_assistant import PIPELINE_TOOLS
 
 try:  # the dump ADK itself records, with the key names the ToolLog reads
     from google.adk.tools.mcp_tool.mcp_tool import _dump_mcp_model
@@ -102,8 +103,8 @@ def _same_words(text: str) -> str:
 
 
 def session_toolset(settings: Settings, run_token: str) -> McpToolset:
-    """The one toolset of a session: search_kb only, token fixed."""
-    return toolset_for((TOOL,), settings, run_token)
+    """The one toolset of a session: search_kb, and find_quote for the quote check; token fixed."""
+    return toolset_for((TOOL, *PIPELINE_TOOLS), settings, run_token)
 
 
 def mcp_call_tool(toolset: McpToolset) -> CallTool:

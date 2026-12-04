@@ -6,9 +6,9 @@ than 12 words, is dropped as unverified. A service page that repeats its fee tab
 short quote of a fee repeat, however exact.
 
 So, for each cited document version:
-1. One search_kb inside that document, with the quote as the query, finds the other chunks that hold the same words.
-   (verify_quote would be exact, but it is not one of this agent's contract tools.) Together with the passages already
-   retrieved, that is the agent's view of the document.
+1. One find_quote per cited version and quote lists the chunks of that version that hold the same words, matched the way
+   the server matches (no embedding, no ranking). A server without it gets one search_kb inside the document instead.
+   Together with the passages already retrieved, that is the agent's view of the document.
 2. A quote that repeats is widened word by word inside its own chunk, or moved to another chunk that holds it, until
    it is at least 12 words and appears nowhere else. It stays a word-for-word copy of a chunk a tool returned, so
    check_turn still holds. No model call.
@@ -33,7 +33,8 @@ CallTool = Callable[[str, dict], Awaitable[dict]]
 MIN_WORDS = 8  # the server's shortest quote that can stand alone
 ALONE_WORDS = 12  # a quote this long may repeat once in its document
 MAX_WORDS = 60  # a widened quote stops here
-CHECK_TOP_K = 10
+CHECK_TOP_K = 10  # the fallback search, for a server without find_quote
+FIND_QUOTE = "find_quote"
 
 
 def version_of(anchor: str) -> str:
@@ -160,42 +161,70 @@ def repair(ta: TurnAnswer, chunks: dict[str, str], question: str) -> tuple[TurnA
 
 
 async def document_chunks(ta: TurnAnswer, passages: Sequence[dict], call_tool: CallTool, tool_log: ToolLog) -> tuple[dict[str, str], list[dict]]:
-    """Every chunk the agent can see of each cited document version: the passages, plus one search inside each document per quote.
+    """Every chunk the agent can see of each cited document version: the passages, plus the chunks that hold each quote.
 
-    Returns anchor -> text, and a row per check search for the turn log. A failed search leaves the passages alone."""
+    One find_quote per cited version and quote lists exactly the chunks of that version whose text holds it, matched as the
+    server matches: no embedding and no ranking. A server without find_quote, or a failed call, falls back to one search_kb
+    inside the document with the quote as the query, as before. A failed check leaves the passages alone.
+
+    Returns anchor -> text, and a row per check for the turn log."""
     chunks = {p["anchor"]: p.get("text") or "" for p in passages if p.get("anchor")}
     documents = {p["anchor"]: p.get("document_id") for p in passages if p.get("anchor")}
-    asks: dict[tuple[str, str], str] = {}
+    asks: dict[tuple[str, str], tuple[str, str]] = {}  # (version, normalised quote) -> (cited anchor, quote)
     for event in ta.events:
         if event.type != "message":
             continue
         for ev in event.citations:
-            document = documents.get(ev.anchor) or ev.anchor.split(":")[0]
-            asks.setdefault((document, normalise(ev.quote)), ev.quote)
+            asks.setdefault((version_of(ev.anchor), normalise(ev.quote)), (ev.anchor, ev.quote))
 
-    async def ask(document: str, quote: str) -> dict:
+    def keep(dumped: dict) -> int:
+        payload, failed = _payload(dumped)
+        hits = payload.get("hits") if isinstance(payload, dict) and not failed else None
+        rows = [h for h in hits if isinstance(h, dict) and h.get("anchor") and isinstance(h.get("text"), str)] if isinstance(hits, list) else []
+        for hit in rows:
+            chunks.setdefault(hit["anchor"], hit["text"])
+        return len(rows)
+
+    async def exact(anchor: str, quote: str) -> int | None:
+        """find_quote's count of chunks, or None when it can't answer and the search must run instead."""
+        args = {"anchor": anchor, "quote": quote[:2000]}
+        try:
+            dumped = await call_tool(FIND_QUOTE, args)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.info("find_quote unavailable, searching instead: %s: %s", type(error).__name__, error)
+            return None
+        if _payload(dumped)[1]:
+            return None
+        tool_log.record(FIND_QUOTE, args, dumped)
+        return keep(dumped)
+
+    async def search(document: str, quote: str) -> tuple[int, bool]:
         args = {"query": quote[:1000], "purpose": "context", "top_k": CHECK_TOP_K, "document_ids": [document]}
-        row: dict[str, Any] = {"query": quote[:200], "purpose": "context", "scope": "quote_check", "hits": 0, "documents": [document], "failed": False}
-        started = time.monotonic()
         try:
             dumped = await call_tool("search_kb", args)
         except asyncio.CancelledError:
             raise
         except Exception as error:
             log.warning("quote check search failed: %s: %s", type(error).__name__, error)
-            row["failed"] = True
-            row["ms"] = round((time.monotonic() - started) * 1000)
-            return row
-        row["ms"] = round((time.monotonic() - started) * 1000)
+            return 0, True
         tool_log.record("search_kb", args, dumped)
-        payload, failed = _payload(dumped)
-        hits = payload.get("hits") if isinstance(payload, dict) and not failed else None
-        rows = [h for h in hits if isinstance(h, dict) and h.get("anchor") and isinstance(h.get("text"), str)] if isinstance(hits, list) else []
-        row["failed"] = failed
-        row["hits"] = len(rows)
-        for hit in rows:
-            chunks.setdefault(hit["anchor"], hit["text"])
+        failed = _payload(dumped)[1]
+        return (0 if failed else keep(dumped)), failed
+
+    async def ask(anchor: str, quote: str) -> dict:
+        document = documents.get(anchor) or anchor.split(":")[0]
+        row: dict[str, Any] = {"query": quote[:200], "purpose": "context", "scope": "quote_check", "hits": 0, "documents": [document],
+                               "failed": False, "how": "exact"}
+        started = time.monotonic()
+        found = await exact(anchor, quote)
+        if found is None:
+            row["how"] = "search"
+            found, row["failed"] = await search(document, quote)
+        row["hits"] = found
+        row["ms"] = round((time.monotonic() - started) * 1000)
         return row
 
-    checks = await asyncio.gather(*(ask(document, quote) for (document, _), quote in asks.items()))
+    checks = await asyncio.gather(*(ask(anchor, quote) for anchor, quote in asks.values()))
     return chunks, list(checks)

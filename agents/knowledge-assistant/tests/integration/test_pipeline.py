@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from pharmalign_agent_common import Settings
 from pharmalign_agent_common.testing import Clause, FakeCase, FakeMcpServer, FakeModel, call_tool, say, say_json
-from pharmalign_contracts.agents.knowledge_assistant import EVENT_ADAPTER, TOOLS, UsageEvent
+from pharmalign_contracts.agents.knowledge_assistant import EVENT_ADAPTER, PIPELINE_TOOLS, TOOLS, UsageEvent
 
 from app import replies
 from app.agent import SPEC
@@ -75,7 +75,7 @@ async def pipe(classifier_script: list, answer_script: list, fake: FakeCase | No
     classifier = FakeModel(model="fake-classifier", script=classifier_script)
     answerer = FakeModel(model="fake-answer", script=answer_script)
     case_model = FakeModel(script=case_script or [])
-    tools = fake_tools or (fake or library()).tools(TOOLS)
+    tools = fake_tools or (fake or library()).tools(TOOLS + PIPELINE_TOOLS)
     with FakeMcpServer(tools) as mcp:
         app = FastAPI()
         app.include_router(build_pipeline_router(
@@ -120,7 +120,7 @@ async def test_a_question_is_searched_answered_and_checked():
     assert search.name == "search_kb" and search.authorization == f"Bearer {TOKEN}"
     assert search.arguments == {"query": VALID_Q, "purpose": "requirement", "top_k": 10}
     assert check.authorization == f"Bearer {TOKEN}"
-    assert check.arguments == {"query": VALID_QUOTE, "purpose": "context", "top_k": 10, "document_ids": ["A-01"]}
+    assert check.name == "find_quote" and check.arguments == {"anchor": A_VALID, "quote": VALID_QUOTE}
     assert p.classifier.calls == 1 and p.answerer.calls == 1
     request = p.answerer.requests[0]
     assert request.config.system_instruction == SYSTEM and request.config.response_schema is AnswerOutput
@@ -162,8 +162,9 @@ async def test_two_parts_are_searched_separately_and_answered_in_one_message():
     message = "How long is it valid, and when do I report a reaction?"
     looked = [c.arguments for c in p.mcp.calls_to("search_kb") if "document_ids" not in c.arguments]
     assert sorted(a["query"] for a in looked) == sorted([VALID_Q, REPORT_Q, message])
-    checked = [c.arguments for c in p.mcp.calls_to("search_kb") if "document_ids" in c.arguments]
-    assert sorted(a["document_ids"][0] for a in checked) == ["A-01", "B-07"]  # one check per cited quote
+    checked = [c.arguments for c in p.mcp.calls_to("find_quote")]
+    assert sorted(a["anchor"].split(":")[0] for a in checked) == ["A-01", "B-07"]  # one exact check per cited quote
+    assert not [c for c in p.mcp.calls_to("search_kb") if "document_ids" in c.arguments]  # and no search for it
     message = message_of(events)
     assert {c["anchor"] for c in message["citations"]} == {A_VALID, B_REPORT}
     assert p.kinds(events).count("message") == 1 and p.answerer.calls == 1

@@ -25,6 +25,9 @@ CASE_TOOLS = (
     "read_page", "read_reference", "get_run_trace", "draft_comment",
 )
 TOOLS = KNOWLEDGE_TOOLS + CASE_TOOLS
+# Tools only the knowledge-only chat pipeline calls, never the model: find_quote lists the chunks of a cited document version that
+# hold a quote, so the pipeline can check a quote the way the server will, without a search.
+PIPELINE_TOOLS = ("find_quote",)
 
 # Routes the agent serves. A turn streams as server-sent events with one `data: {json}` line per event, a blank line after each.
 SESSION_ROUTE = "/sessions"
