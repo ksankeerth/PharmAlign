@@ -9,6 +9,7 @@ import { Button, Callout, ErrorState, Icon, LEGAL_LABEL, Pill, Select, TextArea 
 import { useFocusTrap } from "../../components/useFocusTrap";
 import { useApi } from "../../hooks/useApi";
 import { checkStarters } from "../../lib/assistantStarters";
+import { sourceLabel } from "../../lib/assistantSource";
 import { seconds, stepTimes } from "../../lib/assistantTimings";
 import { CHECK_STATUS_LABEL } from "../../lib/labels";
 import { useSession } from "../session";
@@ -189,7 +190,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
   const streamed = turn.events.flatMap((e) => (e.type === "text_delta" ? [e.text] : [])).join("");
   const others = turn.events.filter((e) => e.type === "not_available" || e.type === "draft_comment");
   const failed = turn.events.find((e): e is Extract<AssistantEvent, { type: "error" }> => e.type === "error");
-  const onlyLaw = final ? final.citations.length > 0 && final.citations.every((c) => c.source !== "case_file") : false;
+  const from = final ? sourceLabel(final.citations) : null;
   const suggestions = final?.suggestions ?? none?.suggestions ?? [];
   const waiting = !turn.done && !final && !none && !streamed && !others.length;
   const stage = [...turn.events].reverse().find((e): e is Status => e.type === "status")?.stage;
@@ -200,9 +201,9 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
           <Pill tone="pass" icon="history" size="sm">
             Saved when the check ran
           </Pill>
-        ) : onlyLaw ? (
-          <Pill tone="neutral" icon="book" size="sm">
-            From the knowledge base
+        ) : from ? (
+          <Pill tone="neutral" icon={from.icon} size="sm">
+            {from.label}
           </Pill>
         ) : (
           <Pill tone="look" icon="sparkle" size="sm">
