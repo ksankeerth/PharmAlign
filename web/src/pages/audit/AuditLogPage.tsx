@@ -179,7 +179,7 @@ export default function AuditLogPage() {
             <ErrorState error={error} onRetry={reload} />
           </div>
         ) : (
-          <section className="card al-card" aria-label="Audit events, newest first">
+          <section className="card al-card" aria-label="Audit events, newest first" data-tour="audit-log">
             <div className="tbl" role="table" aria-label="Audit events, newest first" style={{ ["--tbl-cols" as string]: COLS }}>
               <div className="tbl-head" role="row">
                 <span role="columnheader">When</span>

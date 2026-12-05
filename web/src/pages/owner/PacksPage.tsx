@@ -84,7 +84,7 @@ export default function PacksPage() {
         <span style={{ flex: 1, minWidth: 0 }}>A case keeps the pack version it started with. Activating a new version only affects cases opened afterwards.</span>
       </div>
 
-      <section className="card pk-table" aria-label="Pack versions">
+      <section className="card pk-table" aria-label="Pack versions" data-tour="packs">
         {error ? (
           <div className="pk-empty">
             <ErrorState error={error} onRetry={reload} />

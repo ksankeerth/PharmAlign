@@ -1,7 +1,7 @@
 // Document library: every public document, filtered by shelf, slot, review status,
 // legal status and due-for-check, with clear flags.
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { toProblem } from "../../api/errors";
 import type { Adoption, Document, LegalStatus, Slot } from "../../api/types";
@@ -14,7 +14,6 @@ import { pickFields, type FieldMap } from "../../lib/fillJson";
 import { DOC_TYPE_LABEL, LEGAL_LABEL, LegalPill, REVIEW_LABEL, ReviewPill } from "./shared";
 import { actsAs } from "../../lib/roles";
 import { documentCategory, LibraryOverview } from "./LibraryOverview";
-import type { TourAnchors } from "../../app/WorkspaceTour";
 import "./library.css";
 
 const REVIEW_STATUSES = ["unreviewed", "approved", "approved_with_notes", "rejected", "needs_update"] as const;
@@ -269,7 +268,6 @@ function SourceLine({ r, admin }: { r: Row; admin: boolean }) {
 }
 
 export default function LibraryPage() {
-  const tourAnchors = useOutletContext<TourAnchors>();
   const { workspace, view } = useSession();
   const canManage = actsAs(view, "platform_admin");
   const wsId = workspace?.id ?? "ws-ae";
@@ -351,7 +349,7 @@ export default function LibraryPage() {
         }
       />
       <RegisterDocumentModal open={registerOpen} onClose={() => setRegisterOpen(false)} />
-      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} categoryAnchor={tourAnchors.category} country={country} />
+      <LibraryOverview items={data ?? null} category={category} onCategory={upd(setCategory)} country={country} />
       {/* TODO(api): "Recently used by agents" (last cited documents) has no endpoint, so the list is left out — see docs/implementation/BACKEND_GAPS.md */}
 
       {canManage ? (
@@ -375,7 +373,6 @@ export default function LibraryPage() {
             <input type="search" aria-label="Search documents" value={q} onChange={(e) => upd(setQ)(e.target.value)} placeholder="Title, id or issuer" />
           </label>
           <Select
-            ref={tourAnchors.status}
             aria-label="Legal status"
             value={legal}
             onChange={(e) => upd(setLegal)(e.target.value)}
@@ -410,7 +407,7 @@ export default function LibraryPage() {
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <section className="card" aria-label="Documents">
+        <section className="card" aria-label="Documents" data-tour="library">
           <div className="tbl" style={{ ["--tbl-cols" as string]: cols }}>
             <div className="tbl-head" aria-hidden="true">
               <span>Document</span>

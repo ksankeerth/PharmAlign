@@ -1,7 +1,6 @@
 // What the agents know: the library at a glance, for someone with no regulatory background.
 // Built from the documents the library page already loads: kind, source, language and legal status.
 import type { Document } from "../../api/types";
-import type { RefCallback } from "react";
 import "./library.css";
 
 interface Item {
@@ -54,11 +53,10 @@ function Bars({ title, rows, total }: { title: string; rows: [string, number][];
 }
 
 /** Four count tiles, the category picker and where the documents come from. */
-export function LibraryOverview({ items, category, onCategory, categoryAnchor, country = "the active country" }: {
+export function LibraryOverview({ items, category, onCategory, country = "the active country" }: {
   items: Item[] | null;
   category: string;
   onCategory: (category: string) => void;
-  categoryAnchor?: RefCallback<HTMLElement>;
   country?: string;
 }) {
   const docs = items ?? [];
@@ -98,7 +96,7 @@ export function LibraryOverview({ items, category, onCategory, categoryAnchor, c
         ) : (
           <section className="card lib-card" aria-hidden="true"><span className="lbl">Where they come from</span></section>
         )}
-        <section ref={categoryAnchor} className="card lib-card" tabIndex={-1} aria-label="Document categories">
+        <section className="card lib-card" aria-label="Document categories">
           <span className="lbl">What kind they are</span>
           {labels.map((label) => {
             const count = categories.get(label) ?? 0;

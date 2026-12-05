@@ -1,3 +1,4 @@
+/* The workspace tour. Colours come from the tokens only, so the dark theme follows. */
 .tour-backdrop {
   position: fixed;
   inset: 0;
@@ -7,31 +8,184 @@
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
-.tour-card {
+.tour-modal-wrap {
+  position: fixed;
+  inset: 0;
   z-index: 48;
-  width: min(19rem, calc(100vw - 24px));
+  display: grid;
+  place-items: center;
   padding: var(--sp-4);
+}
+.tour-modal-wrap .tour-backdrop { z-index: 0; pointer-events: auto; }
+.tour-modal,
+.tour-tip,
+.tour-panel {
   background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: var(--r-lg);
+  color: var(--ink);
   box-shadow: var(--shadow-pop);
   outline: none;
 }
-.tour-arrow {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background: var(--surface);
-  border-top: 1px solid var(--accent);
-  border-left: 1px solid var(--accent);
+.tour-modal {
+  position: relative;
+  z-index: 1;
+  width: min(26rem, 100%);
+  padding: 32px 28px 20px;
+  border-radius: 16px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
 }
-.tour-card[data-side="bottom"] .tour-arrow { top: -7px; transform: rotate(45deg); }
-.tour-card[data-side="top"] .tour-arrow { bottom: -7px; transform: rotate(225deg); }
-.tour-card[data-side="right"] .tour-arrow { left: -7px; transform: rotate(-45deg); }
-.tour-card[data-side="left"] .tour-arrow { right: -7px; transform: rotate(135deg); }
+.tour-modal h2 { margin: 0; font-size: 21px; font-weight: 600; }
+.tour-modal p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.tour-tile {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tour-modal-actions { display: grid; gap: var(--sp-2); width: 100%; margin-top: var(--sp-3); }
+.tour-primary,
+.tour-secondary {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tour-primary { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
+.tour-primary:hover { background: var(--accent-hover); }
+.tour-secondary { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.tour-secondary:hover { background: var(--hover); }
+.tour-modal .tour-count { font-size: var(--fs-sm); color: var(--ink-3); }
+.tour-count { font-size: var(--fs-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.tour-tip {
+  z-index: 48;
+  width: min(340px, calc(100vw - 24px));
+  padding: var(--sp-4);
+  border-radius: 14px;
+  display: grid;
+  gap: var(--sp-3);
+}
+.tour-tip h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.tour-tip p { margin: 0; }
+.tour-can { font-size: 14px; line-height: 1.5; }
+.tour-why {
+  padding: var(--sp-3);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.tour-nav { display: flex; align-items: center; gap: var(--sp-2); }
+.tour-skip {
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.tour-skip:hover { color: var(--ink); text-decoration: underline; }
+.tour-round {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tour-round-back { background: var(--sunken); color: var(--ink); }
+.tour-round-back:hover { background: var(--active); }
+.tour-round-next { background: var(--accent); color: var(--on-accent); }
+.tour-round-next:hover { background: var(--accent-hover); }
+
 .tour-target {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: var(--r-sm);
-  scroll-margin-block-start: calc(var(--tour-card-height, 0px) + var(--sp-6));
+  border-radius: var(--r-lg);
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 5px var(--accent);
+}
+
+.tour-chapters {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 49;
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+.tour-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 8px 0 var(--sp-4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.tour-badge {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+}
+.tour-panel {
+  width: 280px;
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: grid;
+  gap: var(--sp-3);
+}
+.tour-panel-head { display: flex; justify-content: space-between; align-items: baseline; }
+.tour-progress { height: 6px; border-radius: var(--r-pill); background: var(--sunken); overflow: hidden; }
+.tour-progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.tour-panel ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tour-chapter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tour-chapter:hover { background: var(--hover); }
+.tour-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.tour-done { color: var(--ink-3); text-decoration: line-through; }
+.tour-done .tour-dot { background: var(--accent); border-color: var(--accent); }
+.tour-current { font-weight: 600; }
+.tour-current .tour-dot { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-modal { animation: tour-pop 180ms var(--ease); }
+  .tour-tip { transition: opacity 120ms var(--ease); }
+  @keyframes tour-pop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
 }

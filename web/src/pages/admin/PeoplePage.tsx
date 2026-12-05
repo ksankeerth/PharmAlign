@@ -85,7 +85,7 @@ export default function PeoplePage() {
           tabs={[{ id: "people", label: "People and grants", badge: grants.length }, { id: "delegations", label: "Delegations", badge: ds.length }, { id: "conflicts", label: "Conflicts", badge: cs.length }]}
         >
           {tab === "people" ? (
-            <section className="card pp-card" aria-label="Role grants">
+            <section className="card pp-card" aria-label="Role grants" data-tour="people">
               <div className="tbl" role="table" aria-label="Role grants" style={{ ["--tbl-cols" as string]: GRANT_COLS }}>
                 <div className="tbl-head" role="row">
                   <span role="columnheader">Person</span>

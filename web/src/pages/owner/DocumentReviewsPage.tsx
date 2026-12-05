@@ -96,7 +96,7 @@ export default function DocumentReviewsPage() {
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <section className="card rv-list" aria-label={`Document versions: ${current.label}`}>
+        <section className="card rv-list" data-tour="document-reviews" aria-label={`Document versions: ${current.label}`}>
           <div className="tbl" role="table" aria-label="Document versions" style={{ ["--tbl-cols" as string]: COLS }}>
             <div className="tbl-head" role="row">
               <span role="columnheader">Document</span>
