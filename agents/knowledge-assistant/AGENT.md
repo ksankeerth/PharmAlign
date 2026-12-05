@@ -15,7 +15,7 @@ A chat agent. It answers questions about the law, guidance and the country's pac
 
 `POST /sessions` (201, `{agent_session_id}`), then `POST /sessions/{id}/turns`, streamed as server-sent events (`data: {event json}` per event). Models in `contracts/pharmalign_contracts/agents/knowledge_assistant.py` (don't edit them here). The contract header is required on both. Sessions are in memory: after a restart a turn returns 404, and the caller starts a new session.
 
-Each turn the model answers with `{"events": [...]}` holding only `message`, `no_source`, `not_available` or `draft_comment`. Anything else is refused. The answer is checked first, then streamed: each message as `text_delta` pieces, then the `message`, then `usage`. A failed turn ends with an `error` event and no half answer.
+Each turn the model answers with `{"events": [...]}` holding only `message`, `no_source`, `not_available` or `draft_comment`. Anything else is refused. The answer is checked first, then streamed: each message as `text_delta` pieces, then the `message`, then `usage`. A failed turn ends with an `error` event and no half answer. In a knowledge-only turn, `status` events (`understanding`, `searching`, `writing`, `checking`, with the seconds since the turn started) come first, while it works; they hold nothing of the answer, and the server shows them without storing them.
 
 The session's run token goes out as a bearer header on every tool call of that session, and nowhere else.
 

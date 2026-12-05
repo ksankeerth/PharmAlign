@@ -19,7 +19,7 @@ from mcp import types
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.shared.exceptions import McpError
-from pharmalign_contracts.agents.knowledge_assistant import KNOWLEDGE_TOOLS, TOOLS as ASSISTANT_TOOLS
+from pharmalign_contracts.agents.knowledge_assistant import KNOWLEDGE_TOOLS, PIPELINE_TOOLS, TOOLS as ASSISTANT_TOOLS
 from pharmalign_contracts.agents.run_agents import RUN_AGENTS
 from pharmalign_contracts.common import ToolError
 from pydantic import ValidationError
@@ -52,8 +52,9 @@ DEV_AGENT_PASSWORD = "pharmalign_agent"
 
 
 def allowed(agent: str, case: Optional[str] = None) -> list[str]:
-    """The agent's contract tools that are built. A tool not built yet is not listed. A chat with no case gets only the knowledge tools."""
-    names = KNOWLEDGE_TOOLS if agent == ASSISTANT and not case else CONTRACT_TOOLS.get(agent, ())
+    """The agent's contract tools that are built. A tool not built yet is not listed. A chat with no case gets only the knowledge tools,
+    and the tools its pipeline calls itself."""
+    names = KNOWLEDGE_TOOLS + PIPELINE_TOOLS if agent == ASSISTANT and not case else CONTRACT_TOOLS.get(agent, ())
     return [t for t in names if t in TOOLS]
 
 

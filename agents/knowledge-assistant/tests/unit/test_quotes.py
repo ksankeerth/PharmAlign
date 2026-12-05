@@ -80,20 +80,41 @@ def test_other_versions_and_documents_do_not_count():
     assert version_of("B-01:v2:c0005") == "B-01:v2" and version_of("B-01") == "B-01"
 
 
-async def test_document_chunks_searches_inside_each_cited_document_once_per_quote():
+def _hits_reply(hits):
+    return {"content": [{"type": "text", "text": json.dumps({"hits": hits, "no_source_found": False})}], "isError": False}
+
+
+async def test_document_chunks_asks_find_quote_once_per_version_and_quote():
     calls = []
 
     async def call_tool(name, args):
-        calls.append(args)
-        hits = [{"anchor": a, "text": t, "document_id": "B-01"} for a, t in B01.items()]
-        return {"content": [{"type": "text", "text": json.dumps({"hits": hits, "no_source_found": False})}], "isError": False}
+        calls.append((name, args))
+        return _hits_reply([{"anchor": a, "text": t, "document_id": "B-01"} for a, t in B01.items() if FEE in t])
 
     passages = [{"anchor": "B-01:v2:c0000", "document_id": "B-01", "text": CARD}]
     log = ToolLog()
     chunks, checks = await document_chunks(answer_citing(("B-01:v2:c0000", FEE), ("B-01:v2:c0000", FEE)), passages, call_tool, log)
-    assert calls == [{"query": FEE, "purpose": "context", "top_k": 10, "document_ids": ["B-01"]}]  # the same quote is checked once
-    assert set(chunks) == set(B01) and checks[0]["scope"] == "quote_check" and checks[0]["hits"] == 3
+    assert calls == [("find_quote", {"anchor": "B-01:v2:c0000", "quote": FEE})]  # the same quote is checked once, with no search
+    assert set(chunks) == set(B01) and checks[0]["scope"] == "quote_check" and checks[0]["how"] == "exact"
     assert log.returned("B-01:v2:c0005")  # recorded, so a quote moved there still passes check_turn
+
+
+async def test_document_chunks_searches_when_the_server_has_no_find_quote():
+    calls = []
+
+    async def call_tool(name, args):
+        calls.append((name, args))
+        if name == "find_quote":
+            raise RuntimeError("Tool find_quote not found")
+        return _hits_reply([{"anchor": a, "text": t, "document_id": "B-01"} for a, t in B01.items()])
+
+    passages = [{"anchor": "B-01:v2:c0000", "document_id": "B-01", "text": CARD}]
+    log = ToolLog()
+    chunks, checks = await document_chunks(answer_citing(("B-01:v2:c0000", FEE)), passages, call_tool, log)
+    assert [n for n, _ in calls] == ["find_quote", "search_kb"]
+    assert calls[1][1] == {"query": FEE, "purpose": "context", "top_k": 10, "document_ids": ["B-01"]}
+    assert set(chunks) == set(B01) and checks[0]["hits"] == 3 and checks[0]["how"] == "search"
+    assert log.returned("B-01:v2:c0005")
 
 
 async def test_a_failed_check_search_keeps_the_passages_and_does_not_raise():

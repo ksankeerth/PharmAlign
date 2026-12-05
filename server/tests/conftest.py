@@ -20,6 +20,7 @@ from app.config import Settings
 from app.context import Ctx, Runtime, Tenant
 from app.db import make_sessions
 from app.identity import Actor
+from app.knowledge.search import forget_query_vectors
 from app.main import create_app
 from app.pipeline.client import agent_urls
 from app.seed import _ctx as seed_ctx, seed_demo_people, truncate_all
@@ -133,6 +134,7 @@ async def engine(database):
 
 @pytest_asyncio.fixture(autouse=True)
 async def clean(engine, request):
+    forget_query_vectors()  # a test may swap the embedder under the same name
     if request.node.get_closest_marker("seeded"):
         return  # the module loads the full seed once
     async with make_sessions(engine)() as db, db.begin():

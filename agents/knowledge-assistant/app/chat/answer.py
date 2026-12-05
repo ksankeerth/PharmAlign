@@ -22,6 +22,7 @@ from app.chat.retrieve import Retrieved, home_countries, is_status_question, sea
 from app.replies import DECISION
 
 ANSWER_TIMEOUT_SECONDS = env_seconds("PHARMALIGN_KA_ANSWER_TIMEOUT", 20.0)  # per model attempt
+LIGHT_TIMEOUT_SECONDS = env_seconds("PHARMALIGN_KA_LIGHT_TIMEOUT", 8.0)  # the light try: a slow one goes to the full model
 MAX_SUGGESTIONS = 3
 MAX_SUGGESTION_CHARS = 500
 NO_SOURCE_DETAIL = "Nothing in the library answers this."
@@ -183,6 +184,7 @@ async def answer(
     calls: list[ModelCall] | None = None,
     style: str = "none",
     deadline: float | None = None,
+    timeout: float | None = None,
 ) -> tuple[AnswerOutput, ModelResult]:
     """One answer-model call. Raises AllModelsBusy, ModelFailed, or a ValidationError when the JSON is bad.
 
@@ -191,7 +193,7 @@ async def answer(
     prompt = build_prompt(parts, retrieved.passages, history_wanted, style)
     if retry_reason:
         prompt += f"\n\nYour previous answer was rejected: {retry_reason}. Answer again, fixing exactly that."
-    result = await chain.generate(system=SYSTEM, prompt=prompt, schema=AnswerOutput, timeout=ANSWER_TIMEOUT_SECONDS, calls=calls, deadline=deadline)
+    result = await chain.generate(system=SYSTEM, prompt=prompt, schema=AnswerOutput, timeout=timeout or ANSWER_TIMEOUT_SECONDS, calls=calls, deadline=deadline)
     return AnswerOutput.model_validate_json(result.text), result
 
 

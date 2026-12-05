@@ -18,7 +18,7 @@ from sqlalchemy import text
 
 from ..knowledge.embedding import Embedder, terms
 from ..knowledge.search import agent_search, clause_matches, like_contains
-from ..pipeline.citations import CitationContext, SourceChunk, check_quote
+from ..pipeline.citations import CitationContext, SourceChunk, check_quote, quote_in
 
 DocId = Field(min_length=1, max_length=128)
 
@@ -258,6 +258,26 @@ async def verify_quote(conn, a: VerifyQuote, lim: Limits) -> dict:
     return {"anchor": a.anchor, "verified": failure is None, "rule": failure.rule if failure else None,
             "message": failure.message if failure else "The quote is in this passage.",
             "note": "The server also checks the quote against the question and other agents' output when it receives the result."}
+
+
+class FindQuote(Args):
+    anchor: str = Field(min_length=3, max_length=200, description="A knowledge anchor a search returned.")
+    quote: str = Field(min_length=1, max_length=2000)
+
+
+@tool("Lists every chunk of the cited knowledge document version whose text holds the quote, matched the way the server checks a citation. "
+      "For checking a quote before it is used; it ranks nothing.", FindQuote, needs_case=False)
+async def find_quote(conn, a: FindQuote, lim: Limits) -> dict:
+    _in_scope(lim, [a.anchor.split(":")[0]])
+    rows = await _rows(conn, """SELECT k.anchor, k.document_id, k.document_version_id, k.legal_status, k.text FROM agent_read.kb_chunk k
+                                WHERE k.document_version_id = (SELECT document_version_id FROM agent_read.kb_chunk WHERE anchor = :a)
+                                ORDER BY k."position" """, a=a.anchor)
+    if not rows:
+        raise ToolFailure("not_found", "No such passage in this run's knowledge snapshot.")
+    hits = [{"anchor": r["anchor"], "document_id": r["document_id"], "legal_status": r["legal_status"], "text": r["text"]}
+            for r in rows if quote_in(a.quote, r["text"] or "")]
+    shown, more = _capped(hits, lim.max_rows)
+    return {"anchor": a.anchor, "document_version_id": rows[0]["document_version_id"], "hits": shown, "more": more}
 
 
 # ---------------------------------------------------------------- knowledge

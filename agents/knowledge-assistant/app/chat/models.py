@@ -10,6 +10,8 @@ Rules:
 
 PHARMALIGN_MODEL_KA_CLASSIFIER   comma list, first is preferred (default gemini-3.5-flash-lite,gemini-3.1-flash-lite)
 PHARMALIGN_MODEL_KA_ANSWER       comma list, first is preferred (default gemini-3.8-flash,gemini-3.5-flash-lite)
+PHARMALIGN_MODEL_KA_ANSWER_LIGHT comma list for simple questions, tried first (default gemini-3.5-flash-lite,gemini-3.1-flash-lite)
+PHARMALIGN_KA_LIGHT_FIRST        "off" sends every answer to the full answer model
 A call can carry a `deadline` (a time.monotonic() value): no attempt starts with under 1 s left, an attempt gets at
 most the time left, and a timeout caused by that cut is not the model's fault, so it does not start a cooldown.
 
@@ -30,14 +32,24 @@ from google.genai import errors, types
 from pharmalign_agent_common import Settings
 from pydantic import BaseModel
 
-Role = Literal["classifier", "answer"]
+Role = Literal["classifier", "answer", "answer_light"]
 LlmFactory = Callable[[str], BaseLlm]
 
 DEFAULTS: dict[str, str] = {
     "classifier": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     "answer": "gemini-3.8-flash,gemini-3.5-flash-lite",
+    "answer_light": "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
 }
-ENV_NAMES: dict[str, str] = {"classifier": "PHARMALIGN_MODEL_KA_CLASSIFIER", "answer": "PHARMALIGN_MODEL_KA_ANSWER"}
+ENV_NAMES: dict[str, str] = {
+    "classifier": "PHARMALIGN_MODEL_KA_CLASSIFIER", "answer": "PHARMALIGN_MODEL_KA_ANSWER", "answer_light": "PHARMALIGN_MODEL_KA_ANSWER_LIGHT",
+}
+LIGHT_FIRST_ENV = "PHARMALIGN_KA_LIGHT_FIRST"
+
+
+def light_first_on(env: Mapping[str, str] | None = None) -> bool:
+    """Simple questions go to the lighter answer model first (default on). "off": every answer goes to the full model."""
+    env = os.environ if env is None else env
+    return (env.get(LIGHT_FIRST_ENV) or "on").strip().lower() != "off"
 THINKING_ENV = "PHARMALIGN_KA_THINKING"
 COOLDOWN_SECONDS = 60.0
 COOLDOWN_ENV = "PHARMALIGN_KA_COOLDOWN_SECONDS"
@@ -282,6 +294,6 @@ def chain_from_env(
     raw = env.get(ENV_NAMES[role]) or DEFAULTS[role]
     models = [m.strip() for m in raw.split(",") if m.strip()]
     # The classifier has 3 s in all, so it falls back at once instead of waiting to retry the same model.
-    retry = None if role == "classifier" else RETRY_SECONDS
+    retry = None if role in ("classifier", "answer_light") else RETRY_SECONDS  # a light try falls back to the full model, not a wait
     return ModelChain(role, models, llm_factory or default_llm_factory, thinking=parse_thinking(env.get(THINKING_ENV)),
                       retry_seconds=retry, cooldown_seconds=cooldown_from_env(env))
