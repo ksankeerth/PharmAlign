@@ -99,7 +99,7 @@ export default function CaseTimelinePage() {
   if (!data) return <SkeletonLines lines={8} />;
 
   return (
-    <div className="tl-page">
+    <div className="tl-page" data-tour="case-timeline">
       <div className="tl-bar">
         <div className="tl-chips" role="group" aria-label="Filter events">
           {CATEGORIES.map((c) => (

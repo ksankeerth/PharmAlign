@@ -94,7 +94,7 @@ export default function GapsPage() {
         </Callout>
       ) : null}
 
-      <section className="gp-sec" aria-labelledby="gp-sig">
+      <section className="gp-sec" aria-labelledby="gp-sig" data-tour="gaps">
         <div className="gp-sec-head">
           <h2 id="gp-sig">What the AI noticed</h2>
           <span className="sub">Counted by code</span>

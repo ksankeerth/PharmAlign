@@ -1,8 +1,6 @@
 // "Where every application is": six stages from a company's submission to a licence on record, as one strip.
 // Each number is a count of cases. Choosing a stage filters the queue below. Held files, files waiting for the company
 // and the record outcomes sit under the strip as small filters. It uses only what the queue already loads, so no new API.
-import { useOutletContext } from "react-router-dom";
-import type { TourAnchors } from "../../app/WorkspaceTour";
 
 export type JourneyState =
   | "intake"
@@ -58,13 +56,12 @@ interface Props {
 }
 
 export function CaseJourney({ cases, active, onPick }: Props) {
-  const tour = useOutletContext<TourAnchors | null>();
   const n = (s: JourneyState) => (cases ? cases.filter((c) => c.state === s).length : null);
   const inProgress = cases ? cases.filter((c) => c.state !== "recorded" && c.state !== "closed").length : null;
   const side = SIDE.filter((s) => s.always || (n(s.state) ?? 0) > 0 || active === s.state);
 
   return (
-    <section className="queue-section" aria-labelledby="queue-pipe" ref={tour?.journey} tabIndex={-1}>
+    <section className="queue-section" aria-labelledby="queue-pipe">
       <div className="queue-section-head">
         <h2 id="queue-pipe">Where every application is</h2>
         <span className="sub">{inProgress === null || !cases ? "Counting cases" : `${cases.length} ${cases.length === 1 ? "case" : "cases"}, ${inProgress} still in progress`}</span>

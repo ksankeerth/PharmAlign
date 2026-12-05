@@ -68,7 +68,7 @@ export default function KbSearchPage() {
   return (
     <div className="stack">
       <PageHeader title="Knowledge search" subtitle="See exactly what an agent finds when it looks something up. A requirement can only be backed by law in force." />
-      <section className="card ks-box">
+      <section className="card ks-box" data-tour="kb-search">
         <form className="stack-sm" onSubmit={(e) => { e.preventDefault(); void run(); }}>
           <div className="ks-main">
             <label className="search-field">

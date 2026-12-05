@@ -41,6 +41,7 @@ const PATHS = {
   filter: "M22 3H2l8 9.5V19l4 2v-8.5z",
   "arrow-up": "M12 19V5M5 12l7-7 7 7",
   "arrow-down": "M12 5v14M19 12l-7 7-7-7",
+  "arrow-left": "M19 12H5M12 19l-7-7 7-7",
   "arrow-right": "M5 12h14M12 5l7 7-7 7",
   sort: "M7 15l5 5 5-5M7 9l5-5 5 5",
   menu: "M4 6h16M4 12h16M4 18h16",

@@ -425,7 +425,7 @@ export default function CaseQueuePage() {
       {!error ? <CaseJourney cases={data ?? null} active={status} onPick={(s) => setParams2({ status: status === s ? "" : s, scope: "" })} /> : null}
 
       {!error ? (
-        <section className="queue-section" aria-labelledby="queue-list">
+        <section className="queue-section" aria-labelledby="queue-list" data-tour="case-queue">
           <div className="queue-section-head">
             <h2 id="queue-list">Your queue</h2>
             <div className="queue-tools">

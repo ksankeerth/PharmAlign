@@ -82,7 +82,7 @@ export default function WatchSourcesPage() {
       {error ? (
         <div className="card ws-pad"><ErrorState error={error} onRetry={reload} /></div>
       ) : (
-        <section className="card ws-table" aria-label="Watch sources">
+        <section className="card ws-table" aria-label="Watch sources" data-tour="watch-sources">
           <div className="tbl" role="table" aria-label="Watch sources" style={{ ["--tbl-cols" as string]: COLS }}>
             <div className="tbl-head" role="row">
               <span role="columnheader">Source</span>
