@@ -97,6 +97,16 @@ async def test_verify_quote_agrees_with_the_servers_citation_check(app, engine):
                 assert r["verified"] is expected
 
 
+async def test_find_quote_lists_the_chunks_of_the_version_that_hold_the_quote(app, engine):
+    kb_anchor, kb_quote = await _kb_quote(engine)
+    async with connect(app, await session_token(app, engine, case=None)) as s:
+        found = await call(s, "find_quote", anchor=kb_anchor, quote=kb_quote)
+        assert kb_anchor in [h["anchor"] for h in found["hits"]]
+        assert all(h["anchor"].rsplit(":", 1)[0] == kb_anchor.rsplit(":", 1)[0] for h in found["hits"])
+        missing = await call(s, "find_quote", anchor=kb_anchor, quote=kb_quote + " and every batch is tested twice")
+        assert missing["hits"] == []
+
+
 async def test_an_oversize_result_is_cut_and_says_so(make_app, seeded, engine):
     app = make_app(settings={"mcp_max_chars": 1500})
     async with connect(app, await run_token(app, engine, "checklist-assessor")) as s:

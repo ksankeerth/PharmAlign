@@ -11,14 +11,19 @@ Rules:
   default AE, the code the library stores for the UAE, its emirates included), and only when that finds nothing, or the server
   refuses the filter, among the whole library. The library also holds EU, WHO, GCC and other documents, and they can outrank
   the UAE law that answers the question.
-- Home passages that are only near the topic do not answer: when the answer model says no_source, widen() runs the same
-  queries over the whole library once, and the model answers again on the larger set.
+- Both scopes run together (PHARMALIGN_KA_SEARCH_TOGETHER, default on): each query is searched at home and in the whole
+  library at the same time. Home passages come first; when home found something, at most LIBRARY_EXTRA passages that only
+  the whole library found are added after them. So a home passage that is only near the topic no longer costs a second
+  answer call: the model already has the library's best matches.
+- With PHARMALIGN_KA_SEARCH_TOGETHER=off, the library is searched only when home finds nothing, and when the answer model
+  says no_source, widen() runs the same queries over the whole library once and the model answers again on the larger set.
   PHARMALIGN_KA_LOCAL_FIRST=off searches the whole library at once, as before.
 """
 import asyncio
 import logging
 import os
 import re
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -27,6 +32,7 @@ from google.adk.tools.mcp_tool import McpToolset
 from pharmalign_agent_common import Settings, ToolLog
 from pharmalign_agent_common.evidence import _payload
 from pharmalign_agent_common.runner import toolset_for
+from pharmalign_contracts.agents.knowledge_assistant import PIPELINE_TOOLS
 
 try:  # the dump ADK itself records, with the key names the ToolLog reads
     from google.adk.tools.mcp_tool.mcp_tool import _dump_mcp_model
@@ -42,6 +48,9 @@ DEFAULT_TOP_K = 10
 DEFAULT_HOME_COUNTRIES = "AE"
 HOME_COUNTRIES_ENV = "PHARMALIGN_KA_HOME_COUNTRIES"
 LOCAL_FIRST_ENV = "PHARMALIGN_KA_LOCAL_FIRST"
+TOGETHER_ENV = "PHARMALIGN_KA_SEARCH_TOGETHER"
+LIBRARY_EXTRA_ENV = "PHARMALIGN_KA_LIBRARY_EXTRA"
+DEFAULT_LIBRARY_EXTRA = 5
 CallTool = Callable[[str, dict], Awaitable[dict]]
 PASSAGE_FIELDS = ("anchor", "document_id", "title", "legal_status", "text", "article", "jurisdiction", "issuer")
 
@@ -81,6 +90,22 @@ def local_first_on(env: Mapping[str, str] | None = None) -> bool:
     return (env.get(LOCAL_FIRST_ENV) or "on").strip().lower() != "off"
 
 
+def together_on(env: Mapping[str, str] | None = None) -> bool:
+    """Home and whole library searched at the same time (default), instead of the library only after home finds nothing."""
+    env = os.environ if env is None else env
+    return (env.get(TOGETHER_ENV) or "on").strip().lower() != "off"
+
+
+def library_extra(env: Mapping[str, str] | None = None) -> int:
+    """Passages only the whole library found, added after the home ones when home found something: PHARMALIGN_KA_LIBRARY_EXTRA, default 5."""
+    env = os.environ if env is None else env
+    try:
+        value = int(env.get(LIBRARY_EXTRA_ENV) or DEFAULT_LIBRARY_EXTRA)
+    except ValueError:
+        return DEFAULT_LIBRARY_EXTRA
+    return value if value >= 0 else DEFAULT_LIBRARY_EXTRA
+
+
 # A question about whether a law or rule still applies, or what replaced it. The answer is in a different law (the one that
 # repeals or replaces it), which a search for the old law's own words ranks below the old law itself.
 STATUS_QUESTION = re.compile(
@@ -101,8 +126,8 @@ def _same_words(text: str) -> str:
 
 
 def session_toolset(settings: Settings, run_token: str) -> McpToolset:
-    """The one toolset of a session: search_kb only, token fixed."""
-    return toolset_for((TOOL,), settings, run_token)
+    """The one toolset of a session: search_kb, and find_quote for the quote check; token fixed."""
+    return toolset_for((TOOL, *PIPELINE_TOOLS), settings, run_token)
 
 
 def mcp_call_tool(toolset: McpToolset) -> CallTool:
@@ -131,6 +156,7 @@ async def _search(
         args["countries"] = list(countries)
     row = {"query": part, "purpose": purpose, "scope": "local" if countries else "all", "hits": 0, "documents": [],
            "searched": None, "failed": False}
+    started = time.monotonic()
     try:
         dumped = await call_tool(TOOL, args)
     except asyncio.CancelledError:
@@ -138,7 +164,9 @@ async def _search(
     except Exception as error:
         log.warning("search_kb failed: %s: %s", type(error).__name__, error)
         row["failed"] = True
+        row["ms"] = round((time.monotonic() - started) * 1000)
         return row, []
+    row["ms"] = round((time.monotonic() - started) * 1000)
     tool_log.record(TOOL, args, dumped)
     payload, failed = _payload(dumped)
     if failed:
@@ -155,16 +183,61 @@ async def _search(
 async def _search_local_first(
     query: str, purpose: str, call_tool: CallTool, tool_log: ToolLog, local: Sequence[str]
 ) -> list[tuple[dict, list[dict]]]:
-    """The home country first. The whole library only when that found nothing, or failed (an older server may refuse the filter)."""
+    """The home country first. The whole library only when that found nothing, or failed (an older server may refuse the filter).
+
+    With both scopes together, the two searches run at the same time and both rows come back, home first."""
+    if local and together_on():
+        home, library = await asyncio.gather(_search(query, purpose, call_tool, tool_log, local), _search(query, purpose, call_tool, tool_log))
+        return [home, library]
     first = await _search(query, purpose, call_tool, tool_log, local)
     if first[0]["hits"] or not local:
         return [first]
     return [first, await _search(query, purpose, call_tool, tool_log)]
 
 
+class HeldLog:
+    """Holds what a search started early recorded, until the turn decides to use it. A search that is thrown away leaves
+    nothing in the session's ToolLog, so the answer rules never see it."""
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, dict, Any]] = []
+
+    def record(self, tool: str, args: dict, response: Any) -> None:
+        self.records.append((tool, args, response))
+
+    def replay(self, tool_log: ToolLog) -> None:
+        for record in self.records:
+            tool_log.record(*record)
+        self.records.clear()
+
+
+@dataclass
+class Prefetch:
+    """The search of the person's own words, started while the classifier reads the message."""
+
+    query: str
+    purpose: str
+    local: tuple[str, ...]
+    task: "asyncio.Task[list[tuple[dict, list[dict]]]]"
+    held: HeldLog
+    used: bool = False
+
+
+def start_prefetch(message: str, call_tool: CallTool) -> Prefetch | None:
+    """Starts the search the turn will most likely run first: the message as written, in-force sources, home country and
+    library as configured. retrieve() uses it only when the classified turn asks for exactly that search."""
+    query = message.strip()
+    if len(query) < 2:
+        return None
+    local = tuple(sorted(home_countries())) if local_first_on() else ()
+    held = HeldLog()
+    task = asyncio.ensure_future(_search_local_first(query, "requirement", call_tool, held, list(local)))  # type: ignore[arg-type]
+    return Prefetch(query, "requirement", local, task, held)
+
+
 async def retrieve(
     parts: Sequence[str], history_wanted: bool, call_tool: CallTool, tool_log: ToolLog, message: str | None = None,
-    search_all: bool = False,
+    search_all: bool = False, prefetch: Prefetch | None = None,
 ) -> Retrieved:
     """One search_kb per part and one for the original message (when it differs from every part), run together.
 
@@ -177,7 +250,7 @@ async def retrieve(
     purpose = "context" if history_wanted else "requirement"
     queries = list(parts)
     if message and message.strip() and all(_same_words(message) != _same_words(p) for p in parts):
-        queries.append(message)
+        queries.append(message.strip() if prefetch is not None else message)
     specs: list[tuple[str, str]] = [(q, purpose) for q in queries]
     if is_status_question(parts):
         specs += [(q, "requirement") for q in parts] + [(q, "context") for q in parts]
@@ -185,19 +258,47 @@ async def retrieve(
         specs = list(dict.fromkeys(specs))
         specs = sorted(specs, key=lambda spec: spec[1] != "requirement" and spec[0] in parts)  # in force first, old law after
     local = sorted(home_countries()) if local_first_on() and not search_all else []
-    results = await asyncio.gather(*(_search_local_first(q, p, call_tool, tool_log, local) for q, p in specs))
+    usable = prefetch is not None and tuple(local) == prefetch.local and (prefetch.query, prefetch.purpose) in specs
+
+    async def run(q: str, p: str) -> list[tuple[dict, list[dict]]]:
+        if usable and (q, p) == (prefetch.query, prefetch.purpose):  # type: ignore[union-attr]
+            done = await prefetch.task  # type: ignore[union-attr]
+            prefetch.held.replay(tool_log)  # type: ignore[union-attr]
+            prefetch.used = True  # type: ignore[union-attr]
+            return done
+        return await _search_local_first(q, p, call_tool, tool_log, local)
+
+    results = await asyncio.gather(*(run(q, p) for q, p in specs))
     out = Retrieved()
     anchors: set[str] = set()
     texts: set[str] = set()
-    for row, passages in (done for per_query in results for done in per_query):
-        out.searches.append(row)
-        for passage in passages:
-            if passage["anchor"] in anchors or passage["text"] in texts:
+    extra = library_extra()
+    library_rows: list[tuple[dict, list[dict]]] = []
+    for per_query in results:
+        home_found = per_query[0][0]["scope"] == "local" and per_query[0][0]["hits"] > 0
+        for row, passages in per_query:
+            out.searches.append(row)
+            if home_found and row["scope"] == "all":
+                library_rows.append((row, passages))  # after every home passage, and only a few
                 continue
-            anchors.add(passage["anchor"])
-            texts.add(passage["text"])
-            out.passages.append(passage)
+            _add(out, passages, anchors, texts)
+    for _, passages in library_rows:
+        _add(out, passages, anchors, texts, limit=extra)
     return out
+
+
+def _add(out: Retrieved, passages: list[dict], anchors: set[str], texts: set[str], limit: int | None = None) -> None:
+    """Appends the passages not already there (by anchor, then by text), at most `limit` new ones."""
+    added = 0
+    for passage in passages:
+        if limit is not None and added >= limit:
+            return
+        if passage["anchor"] in anchors or passage["text"] in texts:
+            continue
+        anchors.add(passage["anchor"])
+        texts.add(passage["text"])
+        out.passages.append(passage)
+        added += 1
 
 
 def _local_only_queries(retrieved: Retrieved) -> list[tuple[str, str]]:

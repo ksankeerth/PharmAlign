@@ -25,6 +25,9 @@ CASE_TOOLS = (
     "read_page", "read_reference", "get_run_trace", "draft_comment",
 )
 TOOLS = KNOWLEDGE_TOOLS + CASE_TOOLS
+# Tools only the knowledge-only chat pipeline calls, never the model: find_quote lists the chunks of a cited document version that
+# hold a quote, so the pipeline can check a quote the way the server will, without a search.
+PIPELINE_TOOLS = ("find_quote",)
 
 # Routes the agent serves. A turn streams as server-sent events with one `data: {json}` line per event, a blank line after each.
 SESSION_ROUTE = "/sessions"
@@ -122,6 +125,15 @@ class UsageEvent(Strict):
     usage: Usage
 
 
+class StatusEvent(Strict):
+    """What the agent is doing now, sent while a turn runs and before any answer. It says nothing about the answer itself, so
+    the caller shows it and does not store it. `seconds` counts from the start of the turn on the agent."""
+
+    type: Literal["status"] = "status"
+    stage: Literal["understanding", "searching", "writing", "checking"]
+    seconds: Annotated[float, Field(ge=0)]
+
+
 class ErrorEvent(Strict):
     type: Literal["error"] = "error"
     code: Slug
@@ -130,7 +142,7 @@ class ErrorEvent(Strict):
 
 
 AssistantEvent = Annotated[
-    Union[TextDelta, Message, DraftComment, NotAvailable, NoSource, UsageEvent, ErrorEvent],
+    Union[TextDelta, Message, DraftComment, NotAvailable, NoSource, UsageEvent, ErrorEvent, StatusEvent],
     Field(discriminator="type"),
 ]
 EVENT_ADAPTER = TypeAdapter(AssistantEvent)
@@ -150,6 +162,7 @@ SESSION_EXAMPLE = {
 TURN_EXAMPLE = {"message": "Why did this check need a person?", "focus": {"check_id": "QUAL-07"}}
 KNOWLEDGE_SESSION_EXAMPLE = {k: v for k, v in SESSION_EXAMPLE.items() if k != "case_id"}
 EVENT_EXAMPLES = (
+    {"type": "status", "stage": "searching", "seconds": 1.4},
     {"type": "text_delta", "text": "This check can't pass alone."},
     {"type": "message", "text": "This check can't pass alone, so a person confirms it.", "trace_ids": ["trace-221"],
      "citations": [{"anchor": "E-S25:v3:c0412", "quote": "30 C / 65% RH"}], "suggestions": ["What does the guideline say about storage?"]},

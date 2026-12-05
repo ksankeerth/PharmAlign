@@ -4,7 +4,7 @@ import json
 from datetime import timedelta
 
 import pytest
-from pharmalign_contracts.agents.knowledge_assistant import KNOWLEDGE_TOOLS, TOOLS as ASSISTANT_TOOLS
+from pharmalign_contracts.agents.knowledge_assistant import KNOWLEDGE_TOOLS, PIPELINE_TOOLS, TOOLS as ASSISTANT_TOOLS
 from pharmalign_contracts.agents.run_agents import RUN_AGENTS
 from sqlalchemy import text
 
@@ -55,7 +55,7 @@ async def test_a_case_chat_sees_exactly_the_tools_its_contract_names(app, engine
 
 async def test_a_knowledge_only_chat_sees_only_the_knowledge_tools(app, engine):
     names = await tool_names(app, await session_token(app, engine, case=None))
-    assert names == list(KNOWLEDGE_TOOLS) and {"search_kb", "get_doc_status"} <= set(names)
+    assert names == list(KNOWLEDGE_TOOLS + PIPELINE_TOOLS) and {"search_kb", "get_doc_status"} <= set(names)
     assert not {"get_facts", "get_check", "read_page", "draft_comment", "get_run_trace"} & set(names)
 
 

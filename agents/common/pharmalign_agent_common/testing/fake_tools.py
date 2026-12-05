@@ -220,6 +220,17 @@ class FakeCase:
                 "message": "The quote is in this passage." if ok else "The quote isn't in this passage.",
                 "note": "The server also checks the quote against the question and other agents' output when it receives the result."}
 
+    def find_quote(self, args: dict) -> dict:
+        """The server's find_quote: the clauses of the cited version whose text holds the quote."""
+        anchor, quote = str(args.get("anchor", "")), str(args.get("quote", ""))
+        version = anchor.rsplit(":", 1)[0]
+        same = [c for c in self.clauses if c.anchor.rsplit(":", 1)[0] == version]
+        if not same:
+            raise ValueError("No such passage in this run's knowledge snapshot.")
+        hits = [{"anchor": c.anchor, "document_id": c.document_id, "legal_status": c.legal_status, "text": c.text}
+                for c in same if quote_in(quote, c.text)]
+        return {"anchor": anchor, "document_version_id": version, "hits": hits, "more": False}
+
     # ------------------------------------------------------------ knowledge
 
     def search_kb(self, args: dict) -> dict:

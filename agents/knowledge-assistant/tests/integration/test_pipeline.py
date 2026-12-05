@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from pharmalign_agent_common import Settings
 from pharmalign_agent_common.testing import Clause, FakeCase, FakeMcpServer, FakeModel, call_tool, say, say_json
-from pharmalign_contracts.agents.knowledge_assistant import EVENT_ADAPTER, TOOLS, UsageEvent
+from pharmalign_contracts.agents.knowledge_assistant import EVENT_ADAPTER, PIPELINE_TOOLS, TOOLS, UsageEvent
 
 from app import replies
 from app.agent import SPEC
@@ -67,25 +67,35 @@ class Pipe(Chat):
     def kinds(self, events):
         return [e["type"] for e in events]
 
+    async def turn(self, session_id: str, message: str, **extra) -> list[dict]:
+        """The turn's events without the status lines, which most tests do not look at. They are kept in `statuses`."""
+        events = await super().turn(session_id, message, **extra)
+        self.statuses = [e for e in events if e["type"] == "status"]
+        return [e for e in events if e["type"] != "status"]
+
 
 @asynccontextmanager
 async def pipe(classifier_script: list, answer_script: list, fake: FakeCase | None = None, case_script: list | None = None,
-               log_path=None, fake_tools: dict | None = None):
+               log_path=None, fake_tools: dict | None = None, light_script: list | None = None):
     reset_cooldowns()
+    light = FakeModel(model="fake-light", script=light_script) if light_script is not None else None
     classifier = FakeModel(model="fake-classifier", script=classifier_script)
     answerer = FakeModel(model="fake-answer", script=answer_script)
     case_model = FakeModel(script=case_script or [])
-    tools = fake_tools or (fake or library()).tools(TOOLS)
+    tools = fake_tools or (fake or library()).tools(TOOLS + PIPELINE_TOOLS)
     with FakeMcpServer(tools) as mcp:
         app = FastAPI()
         app.include_router(build_pipeline_router(
             SPEC, Settings(mcp_url=mcp.url),
             classifier=ModelChain("classifier", ["fake-classifier"], llm_factory=lambda _: classifier, retry_seconds=0),
             answerer=ModelChain("answer", ["fake-answer"], llm_factory=lambda _: answerer, retry_seconds=0),
+            light_answerer=ModelChain("answer_light", ["fake-light"], llm_factory=lambda _: light, retry_seconds=None) if light else None,
             case_model=case_model, turn_log_path=str(log_path) if log_path else None,
         ))
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as client:
-            yield Pipe(client, mcp, classifier, answerer, case_model, log_path)
+            piped = Pipe(client, mcp, classifier, answerer, case_model, log_path)
+            piped.light = light
+            yield piped
 
 
 async def ask(p: Pipe, message: str = VALID_Q, token: str = TOKEN) -> list[dict]:
@@ -120,7 +130,7 @@ async def test_a_question_is_searched_answered_and_checked():
     assert search.name == "search_kb" and search.authorization == f"Bearer {TOKEN}"
     assert search.arguments == {"query": VALID_Q, "purpose": "requirement", "top_k": 10}
     assert check.authorization == f"Bearer {TOKEN}"
-    assert check.arguments == {"query": VALID_QUOTE, "purpose": "context", "top_k": 10, "document_ids": ["A-01"]}
+    assert check.name == "find_quote" and check.arguments == {"anchor": A_VALID, "quote": VALID_QUOTE}
     assert p.classifier.calls == 1 and p.answerer.calls == 1
     request = p.answerer.requests[0]
     assert request.config.system_instruction == SYSTEM and request.config.response_schema is AnswerOutput
@@ -128,6 +138,7 @@ async def test_a_question_is_searched_answered_and_checked():
 
 async def test_the_search_asks_for_the_home_country_first_and_the_server_gets_the_code(monkeypatch):
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
     async with pipe([classified()], [VALID_ANSWER]) as p:
         events = await ask(p)
@@ -162,8 +173,9 @@ async def test_two_parts_are_searched_separately_and_answered_in_one_message():
     message = "How long is it valid, and when do I report a reaction?"
     looked = [c.arguments for c in p.mcp.calls_to("search_kb") if "document_ids" not in c.arguments]
     assert sorted(a["query"] for a in looked) == sorted([VALID_Q, REPORT_Q, message])
-    checked = [c.arguments for c in p.mcp.calls_to("search_kb") if "document_ids" in c.arguments]
-    assert sorted(a["document_ids"][0] for a in checked) == ["A-01", "B-07"]  # one check per cited quote
+    checked = [c.arguments for c in p.mcp.calls_to("find_quote")]
+    assert sorted(a["anchor"].split(":")[0] for a in checked) == ["A-01", "B-07"]  # one exact check per cited quote
+    assert not [c for c in p.mcp.calls_to("search_kb") if "document_ids" in c.arguments]  # and no search for it
     message = message_of(events)
     assert {c["anchor"] for c in message["citations"]} == {A_VALID, B_REPORT}
     assert p.kinds(events).count("message") == 1 and p.answerer.calls == 1
@@ -270,11 +282,15 @@ async def test_a_decision_request_with_a_rule_starts_with_the_fixed_sentence_and
     assert message["text"].startswith(replies.DECISION + " ") and message["citations"][0]["anchor"] == A_VALID
 
 
-async def test_a_history_question_searches_with_context_and_may_cite_superseded_law_if_it_says_so():
+async def test_a_history_question_searches_with_context_and_may_cite_superseded_law_if_it_says_so(tmp_path):
     said = answered("The superseded decree said three years.", (OLD_VALID, OLD_QUOTE))
-    async with pipe([classified(history_wanted=True)], [said]) as p:
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified(history_wanted=True)], [said], log_path=path) as p:
         events = await ask(p, "What did the earlier rule say about how long an authorization is valid?")
-    assert p.mcp.calls[0].arguments["purpose"] == "context"
+    used = [c.arguments for c in p.mcp.calls_to("search_kb") if c.arguments["purpose"] == "context" and "document_ids" not in c.arguments]
+    assert used  # the early in-force search of the message is not what a history question needs, so it is dropped
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["prefetch"] == "unused" and all(s["purpose"] == "context" for s in row["searches"] if s["scope"] != "quote_check")
     assert message_of(events)["citations"][0]["anchor"] == OLD_VALID
     assert "earlier law" in p.answerer.requests[0].contents[0].parts[0].text
 
@@ -366,11 +382,16 @@ async def test_the_turn_log_has_one_line_per_turn_and_never_the_token(tmp_path):
     assert [r["route"] for r in rows] == ["answer", "greeting", "no_source", "language"]
     keys = {"agent_session_id", "message", "gate", "kind", "follow_up", "parts", "history_wanted", "english", "fail_open",
             "route", "searches", "widened", "passages", "models", "retries", "check_error", "citations", "answer_model", "ms",
-            "how", "found", "style", "sources_named", "search_all", "budget_cut"}
+            "how", "found", "style", "sources_named", "search_all", "budget_cut", "steps_ms", "prefetch", "answer_tier"}
     assert all(set(r) == keys for r in rows)
     answer, greeting, nothing, gate = rows
     assert answer["agent_session_id"] == sid and answer["message"] == VALID_Q and answer["kind"] == "question"
-    assert answer["searches"][0] == {"query": VALID_Q, "purpose": "requirement", "scope": "all", "hits": 1, "documents": ["A-01"]}
+    first = dict(answer["searches"][0])
+    assert isinstance(first.pop("ms"), int)
+    assert first == {"query": VALID_Q, "purpose": "requirement", "scope": "all", "hits": 1, "documents": ["A-01"]}
+    assert set(answer["steps_ms"]) == {"understand", "retrieve", "answer", "check"}
+    assert all(isinstance(v, int) and v >= 0 for v in answer["steps_ms"].values())
+    assert gate["steps_ms"] == {"understand": gate["steps_ms"]["understand"]}
     assert [s["scope"] for s in answer["searches"]] == ["all", "quote_check"]
     assert [m["role"] for m in answer["models"]] == ["classifier", "answer"] and answer["retries"] == 0
     assert set(answer["models"][0]) == {"role", "model", "in", "out", "thought", "ms", "fallback", "error"}
@@ -518,7 +539,9 @@ def searches_of(p: Pipe) -> list[dict]:
 
 @pytest.fixture
 def home_first(monkeypatch):
+    """Home first and widening on no_source: the order before both scopes ran together."""
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_SEARCH_TOGETHER", "off")
     monkeypatch.delenv("PHARMALIGN_KA_HOME_COUNTRIES", raising=False)
 
 
@@ -609,6 +632,7 @@ async def test_yes_after_an_answer_with_suggestions_searches_the_first_suggestio
 
 async def test_try_again_after_no_source_searches_the_whole_library_at_once(monkeypatch, tmp_path):
     monkeypatch.delenv("PHARMALIGN_KA_LOCAL_FIRST", raising=False)
+    monkeypatch.setenv("PHARMALIGN_KA_PREFETCH", "off")  # this test reads every call the server saw
     path = tmp_path / "turns.jsonl"
     drone = ["How are drone deliveries regulated?"]
     script = [classified(parts=drone), classified(parts=drone, follow_up=True)]
@@ -783,3 +807,114 @@ async def test_a_second_refusal_after_naming_a_passage_ends_as_no_source():
     async with pipe([classified()], [say_json(refused), say_json({**refused, "found": "none"})]) as p:
         events = await ask(p)
     assert p.kinds(events) == ["no_source", "usage"] and p.answerer.calls == 2
+
+
+# ------------------------------------------------------------------ the search that starts beside the classifier
+
+
+async def test_the_message_is_searched_while_the_classifier_reads_it_and_that_search_is_used(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified()], [VALID_ANSWER], log_path=path) as p:
+        events = await ask(p)
+    assert message_of(events)["citations"]
+    searches = [c.arguments for c in p.mcp.calls_to("search_kb")]
+    assert [a["query"] for a in searches] == [VALID_Q]  # searched once, early, and not again
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["prefetch"] == "used" and row["route"] == "answer"
+
+
+async def test_an_early_search_is_dropped_for_a_greeting_and_leaves_nothing_in_the_rules_log(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified(kind="small_talk", parts=())], [], log_path=path) as p:
+        events = await ask(p, "hello there")
+    assert "message" in p.kinds(events) and p.answerer.calls == 0
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["route"] == "greeting" and row["searches"] == []
+
+
+async def test_no_early_search_for_arabic_or_when_switched_off(monkeypatch):
+    async with pipe([], []) as p:
+        await ask(p, "ما هي مدة صلاحية تسجيل الدواء؟")
+    assert p.mcp.calls_to("search_kb") == []
+    monkeypatch.setenv("PHARMALIGN_KA_PREFETCH", "off")
+    async with pipe([classified(kind="small_talk", parts=())], []) as p:
+        await ask(p, "hello there")
+    assert p.mcp.calls_to("search_kb") == []
+
+
+# ------------------------------------------------------------------ the lighter answer model first, for a simple question
+
+
+async def test_a_simple_question_is_answered_by_the_light_model_when_its_answer_passes_every_check(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    async with pipe([classified()], [], log_path=path, light_script=[VALID_ANSWER]) as p:
+        events = await ask(p)
+    assert message_of(events)["citations"] == [{"anchor": A_VALID, "quote": VALID_QUOTE}]
+    assert p.light.calls == 1 and p.answerer.calls == 0
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["answer_tier"] == "light" and row["answer_model"] == "fake-light"
+    assert [m["role"] for m in row["models"]] == ["classifier", "answer_light"]
+
+
+async def test_a_light_answer_that_fails_a_check_goes_to_the_full_model_without_its_reason(tmp_path):
+    path = tmp_path / "turns.jsonl"
+    bare = answered("The authorization is valid for five years.")  # no citation: refused
+    async with pipe([classified()], [VALID_ANSWER], log_path=path, light_script=[bare]) as p:
+        events = await ask(p)
+    assert message_of(events)["citations"] == [{"anchor": A_VALID, "quote": VALID_QUOTE}]
+    assert p.light.calls == 1 and p.answerer.calls == 1
+    assert "rejected" not in p.answerer.requests[0].contents[0].parts[0].text  # the full model starts clean
+    (row,) = [json.loads(line) for line in path.read_text().splitlines()]
+    assert row["answer_tier"] == "full" and row["answer_model"] == "fake-answer"
+
+
+async def test_a_light_no_source_is_never_final(tmp_path):
+    async with pipe([classified()], [VALID_ANSWER], light_script=[say_json(NO_SOURCE_ANSWER)]) as p:
+        events = await ask(p)
+    assert message_of(events)["citations"] and p.light.calls == 1 and p.answerer.calls == 1
+
+
+async def test_two_part_and_history_questions_skip_the_light_model():
+    answer = answered(
+        "The authorization is valid for five years. A serious adverse reaction is reported within fifteen days.",
+        (A_VALID, VALID_QUOTE), (B_REPORT, REPORT_QUOTE),
+    )
+    async with pipe([classified(parts=[VALID_Q, REPORT_Q])], [answer], light_script=[]) as p:
+        await ask(p, "How long is it valid, and when do I report a reaction?")
+    assert p.light.calls == 0 and p.answerer.calls == 1
+    said = answered("The superseded decree said three years.", (OLD_VALID, OLD_QUOTE))
+    async with pipe([classified(history_wanted=True)], [said], light_script=[]) as p:
+        await ask(p, "What did the earlier rule say about how long an authorization is valid?")
+    assert p.light.calls == 0 and p.answerer.calls == 1
+
+
+async def test_with_light_first_off_the_full_model_answers(monkeypatch):
+    monkeypatch.setenv("PHARMALIGN_KA_LIGHT_FIRST", "off")
+    async with pipe([classified()], [VALID_ANSWER], light_script=[VALID_ANSWER]) as p:
+        await ask(p)
+    assert p.light.calls == 0 and p.answerer.calls == 1
+
+
+# ------------------------------------------------------------------ what the person sees while the turn runs
+
+
+async def test_status_lines_come_first_in_order_and_hold_no_answer_text():
+    async with pipe([classified()], [VALID_ANSWER]) as p:
+        sid = await p.open(False, TOKEN)
+        r = await p.client.post(f"/sessions/{sid}/turns", json={"message": VALID_Q}, headers=HEADERS)
+    events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+    kinds = [e["type"] for e in events]
+    statuses = [e for e in events if e["type"] == "status"]
+    assert [e["stage"] for e in statuses] == ["understanding", "searching", "writing", "checking"]
+    assert kinds[: len(statuses)] == ["status"] * len(statuses)  # every status before any of the answer
+    assert all(isinstance(e["seconds"], (int, float)) and e["seconds"] >= 0 for e in statuses)
+    assert [e["seconds"] for e in statuses] == sorted(e["seconds"] for e in statuses)
+    for e in statuses:
+        EVENT_ADAPTER.validate_python(e)
+        assert set(e) == {"type", "stage", "seconds"}
+
+
+async def test_a_fixed_reply_only_says_it_is_reading_the_question():
+    async with pipe([classified(kind="small_talk", parts=())], []) as p:
+        await ask(p, "hello there")
+    assert [e["stage"] for e in p.statuses] == ["understanding"]

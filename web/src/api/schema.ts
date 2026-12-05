@@ -6735,7 +6735,7 @@ export interface components {
             note?: string | null;
         };
         /** @description One server-sent event. */
-        ServerAssistantEvent: components["schemas"]["TextDelta"] | components["schemas"]["ServerMessage"] | components["schemas"]["DraftComment"] | components["schemas"]["NotAvailable"] | components["schemas"]["NoSource"] | components["schemas"]["UsageEvent"] | components["schemas"]["ErrorEvent"];
+        ServerAssistantEvent: components["schemas"]["TextDelta"] | components["schemas"]["ServerMessage"] | components["schemas"]["DraftComment"] | components["schemas"]["NotAvailable"] | components["schemas"]["NoSource"] | components["schemas"]["UsageEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["StatusEvent"];
         /** ServerHealthDetails */
         ServerHealthDetails: {
             /**
@@ -7327,6 +7327,25 @@ export interface components {
              * @example ar
              */
             language?: string;
+        };
+        /**
+         * StatusEvent
+         * @description What the agent is doing now, sent while a turn runs and before any answer. It says nothing about the answer itself, so
+         *     the caller shows it and does not store it. `seconds` counts from the start of the turn on the agent.
+         */
+        StatusEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "status";
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "understanding" | "searching" | "writing" | "checking";
+            /** Seconds */
+            seconds: number;
         };
         /** TextDelta */
         TextDelta: {

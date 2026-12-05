@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Optional, Sequence
 
@@ -24,6 +26,59 @@ from .embedding import Embedder, terms, vector_text
 from .keywords import bm25, fuse, tsquery
 
 APPROVED = ("approved", "approved_with_notes")
+
+# Query vectors, kept by embedder and text. One chat turn searches the same words more than once (home country, whole library,
+# a later turn on the same subject), and the vector of the same text from the same model is the same, so only the first costs a call.
+QUERY_CACHE_SIZE = 1024
+_query_vectors: OrderedDict[tuple, list[float]] = OrderedDict()
+_query_lock = threading.Lock()
+_in_flight: dict[tuple, asyncio.Future] = {}
+
+
+def _cache_key(embedder: Embedder, query: str) -> tuple:
+    return (embedder.name, getattr(embedder, "dims", None), query)
+
+
+def forget_query_vectors() -> None:
+    with _query_lock:
+        _query_vectors.clear()
+
+
+async def query_vector(embedder: Embedder, query: str) -> list[float]:
+    """The query's vector, from the cache when this embedder has seen the same text. Two searches of the same text at once share one call."""
+    key = _cache_key(embedder, query)
+    with _query_lock:
+        if key in _query_vectors:
+            _query_vectors.move_to_end(key)
+            return _query_vectors[key]
+    waiting = _in_flight.get(key)
+    if waiting is not None and waiting.get_loop() is asyncio.get_running_loop():
+        try:
+            return await asyncio.shield(waiting)
+        except asyncio.CancelledError:
+            if not waiting.cancelled():
+                raise  # this search itself was cancelled
+            # the search we waited for was cancelled: make the call ourselves
+    future: asyncio.Future = asyncio.get_running_loop().create_future()
+    _in_flight[key] = future
+    try:
+        vector = (await asyncio.to_thread(embedder.embed_query, [query]))[0]
+    except asyncio.CancelledError:
+        future.cancel()
+        raise
+    except BaseException as error:
+        future.set_exception(error)
+        future.exception()  # read here, so a failure nobody else waited for is not reported as unread
+        raise
+    finally:
+        if _in_flight.get(key) is future:
+            del _in_flight[key]
+    with _query_lock:
+        _query_vectors[key] = vector
+        while len(_query_vectors) > QUERY_CACHE_SIZE:
+            _query_vectors.popitem(last=False)
+    future.set_result(vector)
+    return vector
 
 
 def like_contains(term: str) -> str:
@@ -91,17 +146,18 @@ def _filter_sql(scope: Scope, any_status: bool) -> tuple[str, dict]:
 
 async def _ranked(db: AsyncSession, scope: Scope, any_status: bool, embedder: Embedder, qvec: Sequence[float], limit: int) -> tuple[list[Any], int]:
     candidates, params = _filter_sql(scope, any_status)
-    count_sql = f"SELECT count(*) FROM ({candidates}) c"
-    searched = (await db.execute(text(count_sql), params)).scalar_one()
-    # MATERIALIZED: the filter is settled before any ranking starts.
+    # MATERIALIZED: the filter is settled before any ranking starts. The count of that set comes back on every ranked row.
     sql = f"""
         WITH cand AS MATERIALIZED ({candidates})
-        SELECT c.*, 1 - (e.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score
+        SELECT c.*, 1 - (e.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score, (SELECT count(*) FROM cand) AS searched_count
         FROM cand c JOIN chunk_embedding e ON e.chunk_id = c.chunk_id AND e.model = :model
         ORDER BY e.embedding <=> CAST(CAST(:q AS text) AS vector), c.chunk_id
         LIMIT :limit
     """
     rows = (await db.execute(text(sql), {**params, "q": vector_text(qvec), "model": embedder.name, "limit": limit})).mappings().all()
+    if rows:
+        return list(rows), rows[0]["searched_count"]
+    searched = (await db.execute(text(f"SELECT count(*) FROM ({candidates}) c"), params)).scalar_one()
     return list(rows), searched
 
 
@@ -146,7 +202,7 @@ def _hit(row: Any, score: float) -> m.KbHit:
 
 
 async def search(db: AsyncSession, scope: Scope, query: str, embedder: Embedder, top_k: int = 10) -> Found:
-    qvec = (await asyncio.to_thread(embedder.embed_query, [query]))[0]
+    qvec = await query_vector(embedder, query)
     query_terms = set(terms(query))
     query_arabic = is_arabic(query)
     requirement = scope.purpose == "requirement"
@@ -211,19 +267,20 @@ async def agent_search(conn, query: str, embedder: Embedder, top_k: int = 10, re
                        document_ids: Optional[Sequence[str]] = None, countries: Optional[Sequence[str]] = None) -> Found:
     """The same ranking for an agent, through the agent_read views only. The run's tenant and case are set on the connection by the tool server,
     and the views show nothing else: the pinned snapshot, approved versions that passed the gate."""
-    qvec = vector_text((await asyncio.to_thread(embedder.embed_query, [query]))[0])
+    qvec = vector_text(await query_vector(embedder, query))
     view = "agent_read.kb_requirement_chunk" if requirement else "agent_read.kb_chunk"
     docs, where, scope = _agent_scope(document_ids, countries)
     sql = f"""
         WITH cand AS MATERIALIZED (SELECT * FROM {view}{where})
         SELECT c.anchor AS chunk_id, c.document_id, c.title, c.issuer, c.country AS jurisdiction, c.legal_status, c.authority_level, c.article, c.page, c.text,
-               c.section_path, 1 - (v.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score
+               c.section_path, 1 - (v.embedding <=> CAST(CAST(:q AS text) AS vector)) AS score, (SELECT count(*) FROM cand) AS candidates
         FROM cand c JOIN agent_read.kb_chunk_vector v ON v.anchor = c.anchor AND v.model = :model
         ORDER BY v.embedding <=> CAST(CAST(:q AS text) AS vector), c.anchor
         LIMIT :limit
     """
     rows = (await conn.execute(text(sql), {"q": qvec, "model": embedder.name, "limit": top_k + 25, **scope})).mappings().all()
-    candidates = (await conn.execute(text(f"SELECT count(*) FROM {view}{where}"), scope)).scalar_one()
+    # the count comes with the ranked rows, from the same filtered set; only a search with no ranked row asks for it on its own
+    candidates = rows[0]["candidates"] if rows else (await conn.execute(text(f"SELECT count(*) FROM {view}{where}"), scope)).scalar_one()
     query_terms = set(terms(query))
     query_arabic = is_arabic(query)
     hits = [_hit({**r, "jurisdiction": r["jurisdiction"] or "-"}, r["score"]) for r in rows if float(r["score"]) >= embedder.min_score and _supported(query_terms, r, query_arabic)][:top_k]
