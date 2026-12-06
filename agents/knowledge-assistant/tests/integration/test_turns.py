@@ -33,7 +33,9 @@ async def test_a_turn_streams_valid_events_ending_with_usage():
         EVENT_ADAPTER.validate_python(event)  # all inside the contract's closed set
     kinds = [e["type"] for e in events]
     assert kinds[-1] == "usage" and kinds.count("message") == 1
-    assert set(kinds[: kinds.index("message")]) == {"text_delta"}  # the text comes first, in pieces
+    working = kinds.count("status")
+    assert working and set(kinds[:working]) == {"status"}  # what the turn is doing comes first, holding nothing of the answer
+    assert set(kinds[working: kinds.index("message")]) == {"text_delta"}  # then the text, in pieces
     message = events[kinds.index("message")]
     assert "".join(e["text"] for e in events if e["type"] == "text_delta") == message["text"]
     assert message["citations"] == [{"anchor": LAW_ANCHOR, "quote": LAW_QUOTE}]

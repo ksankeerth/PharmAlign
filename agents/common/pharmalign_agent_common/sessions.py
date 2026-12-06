@@ -19,7 +19,7 @@ import json
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from importlib.metadata import PackageNotFoundError, version
@@ -29,6 +29,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from google.adk.agents import LlmAgent
 from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_response import LlmResponse
 from google.adk.planners import BuiltInPlanner
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
@@ -38,6 +39,7 @@ from pharmalign_contracts.agents.knowledge_assistant import (
     ErrorEvent,
     SessionCreate,
     SessionCreated,
+    StatusEvent,
     TURN_MAX_MODEL_CALLS,
     TURN_MAX_TOOL_CALLS,
     TURN_SECONDS,
@@ -51,8 +53,9 @@ from .errors import BudgetExceeded, OutputInvalid, OutputTruncated
 from .evidence import ToolLog
 from .routes import _json, _problem
 from . import scripted
-from .runner import _ask, _callbacks, _FENCE, RunTracker, build_model, toolset_for
+from .runner import _ask, _callbacks, _FENCE, ANSWER_CODES, NO_TOOLS, RunTracker, build_model, toolset_for
 from .settings import Settings
+
 
 SESSION_TTL = timedelta(hours=24)
 MAX_SESSIONS = 500
@@ -96,6 +99,11 @@ class SessionSpec:
     max_output_tokens: int | None = None  # a cap on one model call's output (thinking included), so a call that runs on without end is cut short
     soft_rounds: int | None = None  # from this many model calls into a turn, every model call is told to answer now
     repeat_answer: str | None = None  # a tool call the same as an earlier one in the turn is not sent again: the model gets this text
+    force_answer: bool = False  # a call told to answer now (soft_seconds or soft_rounds) is also sent with function calling off, so it can only answer
+    hedge_seconds: float | None = None  # with model_call_seconds: a call still running this long gets a second, identical one; the first answer wins
+    repeat_across_turns: bool = False  # with repeat_answer: a call already made earlier in the session is not sent again either
+    prefetch: Callable[[SessionCreate, TurnRequest], Sequence[tuple[str, dict]]] | None = None  # tool calls made before the first model call
+    status_events: bool = False  # status events (understanding, searching, writing, checking) while a turn works; they hold nothing of the answer
 
     @property
     def path(self) -> str:
@@ -133,7 +141,7 @@ def build_session_agent(
         model = scripted.model_for_session(spec.name)
     model = model or build_model(spec, settings)  # type: ignore[arg-type]
     if spec.model_call_seconds:
-        model = TimedModel(model=model.model, inner=model, seconds=spec.model_call_seconds)
+        model = TimedModel(model=model.model, inner=model, seconds=spec.model_call_seconds, hedge_seconds=spec.hedge_seconds)
     text = spec.instruction_for(session)
     callbacks = _tuned(spec, _callbacks(tracker, getattr(model, "model", "")), tracker) if tracker is not None else {}
     extra: dict[str, Any] = {}
@@ -154,13 +162,52 @@ def build_session_agent(
 
 
 class TimedModel(BaseLlm):
-    """Wraps a model so that one call that hangs is cancelled after `seconds` and tried once more, then fails with a TimeoutError."""
+    """Wraps a model so that one call that hangs is cancelled after `seconds` and tried once more, then fails with a TimeoutError.
+
+    With `hedge_seconds`, a call still running after that long is not cancelled: a second, identical call starts beside it and the
+    first to answer wins (the other is cancelled). A stalled call then costs about `hedge_seconds` more instead of `seconds`.
+    Both together get `seconds * attempts`, the same limit as without hedging."""
 
     inner: BaseLlm
     seconds: float
     attempts: int = 2
+    hedge_seconds: float | None = None
+
+    async def _collect(self, llm_request, stream: bool) -> list:
+        return [r async for r in self.inner.generate_content_async(llm_request, stream=stream)]
+
+    async def _hedged(self, llm_request, stream: bool) -> list:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.seconds * self.attempts
+        running = {asyncio.ensure_future(self._collect(llm_request, stream))}
+        failed: BaseException | None = None
+        hedged = False
+        try:
+            while running:
+                limit = deadline if hedged else min(deadline, loop.time() + self.hedge_seconds)  # type: ignore[operator]
+                done, running = await asyncio.wait(running, timeout=max(0.0, limit - loop.time()), return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    if task.exception() is None:
+                        return task.result()
+                    failed = failed or task.exception()  # wait for the other call, if one is still running
+                if done:
+                    continue
+                if hedged or loop.time() >= deadline:
+                    break
+                hedged = True
+                running.add(asyncio.ensure_future(self._collect(llm_request, stream)))
+        finally:
+            for task in running:
+                task.cancel()
+        if failed is not None:
+            raise failed
+        raise TimeoutError(f"the model did not answer within {self.seconds * self.attempts:g} seconds, with a second call after {self.hedge_seconds:g}")
 
     async def generate_content_async(self, llm_request, stream: bool = False):
+        if self.hedge_seconds:
+            for response in await self._hedged(llm_request, stream):
+                yield response
+            return
         for _ in range(self.attempts):
             try:
                 async with asyncio.timeout(self.seconds):
@@ -179,32 +226,83 @@ ANSWER_NOW = (
 )
 
 
+# Gemini 3 checks the thought signature of each function call in the current turn. Calls the agent makes itself (prefetch)
+# have none, and Google's documented placeholder for injected calls tells the model to skip that check.
+INJECTED_CALL_SIGNATURE = b"skip_thought_signature_validator"
+PREFETCH_MARK = "pharmalign_prefetch"
+
+
+def _prefetch_response(calls: Sequence[tuple[str, dict]]) -> LlmResponse:
+    """A model response holding the prefetch calls, in place of a model call: ADK runs them as it runs the model's own calls
+    (same callbacks, budget and tool log), and keeps them in the session as function calls and responses, never as text."""
+    parts = [types.Part(function_call=types.FunctionCall(name=name, args=dict(args)), thought_signature=INJECTED_CALL_SIGNATURE)
+             for name, args in calls]
+    return LlmResponse(content=types.Content(role="model", parts=parts), custom_metadata={PREFETCH_MARK: True})
+
+
 def _tuned(spec: SessionSpec, callbacks: dict[str, Any], tracker: RunTracker) -> dict[str, Any]:
-    """Adds the spec's opt-in controls to the common callbacks: the answer-now nudge and the repeated-call guard."""
-    if spec.soft_seconds is None and spec.soft_rounds is None and spec.repeat_answer is None:
+    """Adds the spec's opt-in controls to the common callbacks: prefetch, the answer-now nudge, the repeated-call guard and status."""
+    if (spec.soft_seconds is None and spec.soft_rounds is None and spec.repeat_answer is None and not spec.status_events
+            and spec.prefetch is None):
         return callbacks
-    before_model, before_tool = callbacks["before_model_callback"], callbacks["before_tool_callback"]
+    before_model, before_tool, after_model = callbacks["before_model_callback"], callbacks["before_tool_callback"], callbacks["after_model_callback"]
 
     def tuned_before_model(callback_context, llm_request):
+        pending = getattr(tracker, "pending_prefetch", None)
+        if pending:  # the turn's first step is the prefetch: no model call, and it doesn't count as one
+            tracker.pending_prefetch = None
+            _status(tracker, "searching")
+            return _prefetch_response(pending)
         out = before_model(callback_context, llm_request)
         started = getattr(tracker, "turn_started", None)
         slow = spec.soft_seconds is not None and started is not None and time.monotonic() - started > spec.soft_seconds
         many = spec.soft_rounds is not None and tracker.started > spec.soft_rounds
         if slow or many:
             llm_request.contents.append(types.Content(role="user", parts=[types.Part(text=ANSWER_NOW)]))
+            if spec.force_answer:  # the tools stay declared, so earlier calls still read right; the model can only answer
+                llm_request.config = llm_request.config or types.GenerateContentConfig()
+                llm_request.config.tool_config = NO_TOOLS
+                _status(tracker, "writing")
+        elif tracker.started == 1:
+            _status(tracker, "understanding")  # the turn's first model call: the model is choosing what to read, or answering
+        return out
+
+    def tuned_after_model(callback_context, llm_response):
+        if (llm_response.custom_metadata or {}).get(PREFETCH_MARK):
+            return None  # not a model call: nothing to count
+        out = after_model(callback_context, llm_response)
+        parts = llm_response.content.parts if llm_response.content and llm_response.content.parts else []
+        if parts and not any(p.function_call for p in parts):
+            _status(tracker, "checking")  # an answer came back: the rules check it before anything is sent
         return out
 
     def tuned_before_tool(tool, args, tool_context):
+        if tool.name != "set_model_response":
+            _status(tracker, "searching")
         if spec.repeat_answer is not None and tool.name != "set_model_response":
             seen = getattr(tracker, "turn_calls", None)
             if seen is not None:
-                key = (tool.name, json.dumps(args, sort_keys=True, default=str))
-                if key in seen:
+                key = _call_key(tool.name, args)
+                if key in seen:  # made earlier in this turn, or with repeat_across_turns in this session (prefetched calls too)
                     return {"repeated_call": True, "message": spec.repeat_answer}  # a returned dict replaces the call: nothing is sent
                 seen.add(key)
         return before_tool(tool, args, tool_context)
 
-    return {**callbacks, "before_model_callback": tuned_before_model, "before_tool_callback": tuned_before_tool}
+    return {**callbacks, "before_model_callback": tuned_before_model, "before_tool_callback": tuned_before_tool,
+            "after_model_callback": tuned_after_model}
+
+
+def _status(tracker: RunTracker, stage: str) -> None:
+    """Tells the turn's listener what the turn is doing now, once per change of stage. No listener (status events off): nothing."""
+    listener = getattr(tracker, "on_status", None)
+    if listener is None or getattr(tracker, "stage", None) == stage:
+        return
+    tracker.stage = stage
+    listener(stage, round(time.monotonic() - tracker.turn_started, 1))
+
+
+def _call_key(tool: str, args: Mapping[str, Any] | None) -> tuple[str, str]:
+    return tool, json.dumps(dict(args or {}), sort_keys=True, default=str)
 
 
 def parse_answer(spec: SessionSpec, turn: Turn, text: str, log: ToolLog) -> Any:
@@ -269,14 +367,53 @@ def _new_turn(spec: SessionSpec, tracker: RunTracker) -> int:
     tracker.tool_calls = tracker.started = 0
     tracker.truncated, tracker.exceeded = False, None
     tracker.turn_started, tracker.turn_calls = time.monotonic(), set()  # for the opt-in controls of SessionSpec
+    tracker.stage = None
+    if spec.repeat_across_turns:  # what the session already holds; a not_found is an answer too, a failed call may be tried again
+        tracker.turn_calls = {_call_key(c.tool, c.args) for c in tracker.log.calls if _answered(c)}
     return len(tracker.log.calls)
+
+
+def _answered(call) -> bool:
+    if not call.failed:
+        return True
+    return isinstance(call.payload, dict) and call.payload.get("code") in ANSWER_CODES
+
+
+def _prefetch_calls(spec: SessionSpec, held: _Session, request: TurnRequest) -> list[tuple[str, dict]]:
+    """The spec's prefetch calls this turn still needs: tools of this session, not already answered earlier in the session."""
+    if spec.prefetch is None:
+        return []
+    held_keys = {_call_key(c.tool, c.args) for c in held.tracker.log.calls if _answered(c)}
+    wanted, keys = [], set()
+    for name, args in spec.prefetch(held.create, request):
+        key = _call_key(name, args)
+        if name in spec.tools_for(held.create) and key not in held_keys and key not in keys:
+            wanted.append((name, dict(args)))
+            keys.add(key)
+    return wanted
+
+
+def _first_message(spec: SessionSpec, held: _Session, request: TurnRequest, earlier: set[tuple[str, str]]) -> str:
+    """The turn's input. With repeat_across_turns it also names (never quotes) the calls the session already made: their
+    results are above in the conversation, as function responses."""
+    text = spec.build_message(held.create, request)
+    if earlier:
+        calls = sorted(f"{tool} {args}" for tool, args in earlier)
+        text += ("\n\nAlready read earlier in this chat; the results are above, so use them and don't make these calls again:\n"
+                 + "\n".join(calls))
+    return text
 
 
 async def run_turn(spec: SessionSpec, held: _Session, request: TurnRequest) -> Any:
     """One turn. Returns the checked answer. Raises BudgetExceeded, OutputInvalid or OutputTruncated."""
     tracker = held.tracker
     turn = Turn(held.create, request, _new_turn(spec, tracker))
-    text = await _ask(held.runner, held.id, spec.build_message(held.create, request), tracker)
+    earlier = set(tracker.turn_calls) if spec.repeat_across_turns else set()
+    tracker.pending_prefetch = _prefetch_calls(spec, held, request)  # made in place of the turn's first model call
+    try:
+        text = await _ask(held.runner, held.id, _first_message(spec, held, request, earlier), tracker)
+    finally:
+        tracker.pending_prefetch = None
     try:
         return parse_answer(spec, turn, text, tracker.log)
     except OutputInvalid as first:
@@ -297,6 +434,28 @@ async def keepalive(task: "asyncio.Future", every: float | None) -> AsyncIterato
         while not task.done():
             await asyncio.wait({task}, timeout=every)
             if every is not None and not task.done():
+                yield KEEPALIVE_LINE
+    finally:
+        if not task.done():
+            task.cancel()
+
+
+async def while_working(task: "asyncio.Future", statuses: "asyncio.Queue[dict]", every: float | None) -> AsyncIterator[str]:
+    """Waits for `task`, sending each status event as it comes, and a comment line after `every` seconds with nothing else sent.
+
+    If the caller goes away first (the generator is closed), the task is cancelled, as with `keepalive`."""
+    try:
+        while not task.done() or not statuses.empty():
+            if not statuses.empty():
+                yield _sse(statuses.get_nowait())
+                continue
+            getter = asyncio.ensure_future(statuses.get())
+            done, _ = await asyncio.wait({task, getter}, timeout=every, return_when=asyncio.FIRST_COMPLETED)
+            if getter in done:
+                yield _sse(getter.result())
+                continue
+            getter.cancel()
+            if not done and every is not None:
                 yield KEEPALIVE_LINE
     finally:
         if not task.done():
@@ -398,9 +557,14 @@ def build_session_router(
 
         async def events() -> AsyncIterator[str]:
             async with held.lock:  # one turn at a time per session
+                statuses: asyncio.Queue[dict] = asyncio.Queue()
+                held.tracker.on_status = (
+                    (lambda stage, seconds: statuses.put_nowait(StatusEvent(stage=stage, seconds=seconds).model_dump(mode="json")))
+                    if spec.status_events else None
+                )
                 task = asyncio.ensure_future(work())
-                async for beat in keepalive(task, spec.keepalive_seconds):
-                    yield beat
+                async for line in while_working(task, statuses, spec.keepalive_seconds):
+                    yield line
                 out, error = task.result()
                 for event in out:
                     yield _sse(event)

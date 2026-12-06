@@ -128,7 +128,8 @@ function WaitClock({ since, inCase, stage }: { since: number; inCase: boolean; s
         <span className="as-wait-ic" aria-hidden="true">
           <Icon name="loader" size={14} spin />
         </span>
-        {stage ? STAGE_LABEL[stage] : inCase ? "Reading the case\u2026" : "Searching the knowledge base\u2026"} <span className="as-wait-s">{s} s</span>
+        {stage === "searching" && inCase ? "Reading the case\u2026" : stage ? STAGE_LABEL[stage] : inCase ? "Reading the case\u2026" : "Searching the knowledge base\u2026"}{" "}
+        <span className="as-wait-s">{s} s</span>
       </span>
       {inCase ? (
         <>

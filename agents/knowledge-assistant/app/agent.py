@@ -1,9 +1,10 @@
 """The Knowledge Assistant as an ADK session agent. Tools come from the server's MCP endpoint, nothing else."""
 import os
+import re
 
 from google.adk.apps import App
 from pharmalign_agent_common import GROUND_RULES, SessionSpec, Settings, build_session_agent
-from pharmalign_contracts.agents.knowledge_assistant import CASE_TOOLS, KNOWLEDGE_SESSION_EXAMPLE, KNOWLEDGE_TOOLS, SessionCreate
+from pharmalign_contracts.agents.knowledge_assistant import CASE_TOOLS, KNOWLEDGE_SESSION_EXAMPLE, KNOWLEDGE_TOOLS, SessionCreate, TurnRequest
 
 from app.answer import MODEL_EVENTS, TurnAnswer
 from app.rules import build_message, check_turn
@@ -67,14 +68,39 @@ draft_comment event holding its text. It is a draft. A person posts it. Never sa
 
 ## Be quick
 The person waits for the answer. Decide which tools you need, then call them all in one step: they run at the same time.
-- "What blocks promotion?": call get_findings once. A check blocks when it is blocking and its status is held, look, \
-person_confirms or error. Read a single check (get_check) only for one that needs more.
-- "Why is <check> ...?": in one step call get_check and get_run_trace for that check, then answer. Look up the law only \
-if the check cites a document, and only once.
-- "Read the pages cited by <check> again": call get_check, then read_page for every cited page in one step.
-- Never call the same tool with the same arguments twice in a turn, and search the knowledge base at most once per \
-question. Use no more than 3 steps of tool calls, then answer with what you have.\
+- A turn may start with tool calls already made for you: get_findings, and get_check and get_run_trace for the check \
+the question names or focuses on. Their results are tool results like any other: cite them, and don't make those calls \
+again. If they answer the question, answer at once.
+- "What blocks promotion?": answer from get_findings (call it once if it isn't there yet). A check blocks when it is \
+blocking and its status is held, look, person_confirms or error. Read a single check (get_check) only for one that needs more.
+- "Why is <check> ...?": answer from get_check and get_run_trace for that check (in one step call whichever isn't there \
+yet). Look up the law only if the check cites a document, and only once.
+- "Read the pages cited by <check> again": call get_check, then read_page for every cited page in one step. If the \
+check cites no case pages, read none: say that it cites none, and what it does cite.
+- Call read_page only for a document and page a tool returned. Never guess a page number.
+- An empty result or not_found is the answer, not a reason to look again. No facts, no findings or no hits means there \
+are none: don't call the tool again with other arguments. If read_page finds no stored text, the case file's text is \
+not stored: don't try other pages, and say so in the answer.
+- Never call the same tool with the same arguments twice in this chat: a result from an earlier question is still above, \
+so use it. Search the knowledge base at most once per question. Use no more than 3 steps of tool calls, then answer with \
+what you have.\
 """
+
+# A check's code as people and the UI write it: QUAL-03, SAME-01, LBL-02.
+CHECK_ID = re.compile(r"\b[A-Z]{2,6}-\d{2,3}\b", re.IGNORECASE)
+
+
+def prefetch(session: SessionCreate, request: TurnRequest) -> list[tuple[str, dict]]:
+    """What a case turn reads before the first model call, all at once: the findings, and for the check in focus or named in
+    the question (at most two) the check and its saved reasoning. The runtime skips what the session already holds."""
+    if not session.case_id:
+        return []
+    ids = [request.focus.check_id] if request.focus and request.focus.check_id else []
+    ids += [m.upper() for m in CHECK_ID.findall(request.message)]
+    calls: list[tuple[str, dict]] = [("get_findings", {})]
+    for check_id in list(dict.fromkeys(ids))[:2]:
+        calls += [("get_check", {"check_id": check_id}), ("get_run_trace", {"check_id": check_id})]
+    return calls
 
 SPEC = SessionSpec(
     name="knowledge-assistant",
@@ -94,9 +120,15 @@ SPEC = SessionSpec(
     thinking_level="low",
     soft_seconds=40.0,  # 40 s in, every model call is told to answer now
     max_output_tokens=6000,  # an answer is a few hundred tokens; a call that runs on is cut off, and the turn fails at once
-    model_call_seconds=25.0,  # a hung model call is cancelled and tried once more
-    soft_rounds=5,  # and so is every call after the 5th of a turn: 3 steps of tools, the answer, and a repair
-    repeat_answer="You already made this call in this turn and have its result above. Use it.",
+    # A normal call takes about 2 s (p95 about 5 s); a stalled one ran 47 to 56 s. 15 s cuts a stall short and rarely a real call.
+    model_call_seconds=15.0,  # a hung model call is cancelled and tried once more
+    hedge_seconds=8.0,  # a call still running after 8 s (about 1 in 30) gets a second, identical one beside it; the first answer wins
+    soft_rounds=3,  # and so is every call after the 3rd of a turn: 3 steps of tools, then the answer (and a repair)
+    force_answer=True,  # a call told to answer now has function calling off, so it can't start another round of tools
+    repeat_answer="You already made this call in this chat and its result is above. Use it.",
+    repeat_across_turns=True,  # most repeated calls came from earlier questions of the same chat
+    prefetch=prefetch,  # the reads most case questions start with, before the first model call
+    status_events=True,  # the person sees what the turn is doing instead of a bare timer
     turn_seconds=75,  # the contract allows 90; stop sooner, with an error the person can read
 )
 

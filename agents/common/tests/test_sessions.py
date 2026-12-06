@@ -111,6 +111,7 @@ def test_the_spec_hash_covers_the_variants():
 
 # ---- opt-in controls for an agent whose model works in a loop of tool calls (all off in SPEC above)
 import asyncio  # noqa: E402
+import time  # noqa: E402
 
 from google.genai import types  # noqa: E402
 from pharmalign_agent_common import sessions as sessions_module  # noqa: E402
@@ -178,6 +179,22 @@ async def test_the_model_is_told_to_answer_now_after_the_soft_number_of_rounds()
     [text], model, _ = await talk_with(tuned(soft_rounds=1), [READ, call_tool("read_clause", anchor="E-S25:v3:c1", extra=1), say_json(GOOD)], "Hi")
     assert not asked_to_answer_now(model.requests[0]) and asked_to_answer_now(model.requests[1])
     assert sse(text)[-2]["type"] == "message"
+
+
+def tools_off(request) -> bool:
+    config = request.config.tool_config if request.config else None
+    return bool(config and config.function_calling_config and config.function_calling_config.mode == types.FunctionCallingConfigMode.NONE)
+
+
+async def test_with_force_answer_the_call_told_to_answer_now_has_no_tools():
+    script = [READ, call_tool("read_clause", anchor="E-S25:v3:c1", extra=1), say_json(GOOD)]
+    [text], model, _ = await talk_with(tuned(soft_rounds=2, force_answer=True), script, "Hi")
+    assert [tools_off(r) for r in model.requests] == [False, False, True]
+    assert sse(text)[-2]["type"] == "message"
+    _, model, _ = await talk_with(tuned(soft_rounds=2), script, "Hi")
+    assert not any(tools_off(r) for r in model.requests)  # off by default: only the nudge
+    _, model, _ = await talk_with(tuned(soft_seconds=0.0, force_answer=True), [READ, say_json(GOOD)], "Hi")
+    assert tools_off(model.requests[0])  # the time limit forces it too
 
 
 async def test_the_model_is_told_to_answer_now_once_the_soft_time_has_passed():
@@ -271,3 +288,115 @@ async def test_the_output_cap_is_set_on_every_model_request_when_asked():
     assert model.requests[0].config.max_output_tokens == 1234
     _, model, _ = await talk_with(tuned(), [READ, say_json(GOOD)], "Hi")
     assert model.requests[0].config.max_output_tokens is None
+
+
+# ---- prefetch, results reused across turns, status events, hedged model calls
+from google.adk.models.base_llm import BaseLlm  # noqa: E402
+from google.adk.models.llm_response import LlmResponse  # noqa: E402
+from pharmalign_agent_common.sessions import TimedModel  # noqa: E402
+
+CLAUSE = ("read_clause", {"anchor": "E-S25:v3:c1"})
+
+
+def first_message(request) -> str:
+    return "".join(p.text or "" for p in request.contents[0].parts or [])
+
+
+async def test_prefetched_results_are_cited_like_the_models_own_calls():
+    [text], model, mcp = await talk_with(tuned(prefetch=lambda s, r: [CLAUSE]), [say_json(GOOD)], "Hi")
+    assert sse(text)[-2]["type"] == "message"  # the citation rests on the prefetched read_clause
+    assert [c.name for c in mcp.calls] == ["read_clause"] and len(model.requests) == 1  # the prefetch is not a model call
+    contents = model.requests[0].contents
+    assert all(QUOTE not in (p.text or "") for c in contents for p in c.parts or [])  # tool text never comes as a message
+    calls = [p.function_call for c in contents if c.role == "model" for p in c.parts or [] if p.function_call]
+    assert [(f.name, f.args) for f in calls] == [CLAUSE]
+    assert any(p.function_response and QUOTE in str(p.function_response.response) for c in contents for p in c.parts or [])
+    assert sse(text)[-1]["usage"]["tool_calls"] == 1 and sse(text)[-1]["usage"]["model_calls"] == 1
+
+
+async def test_prefetch_skips_what_the_session_holds_and_tools_it_lacks():
+    script = [say_json(GOOD), say_json(GOOD)]
+    prefetch = lambda s, r: [CLAUSE, ("read_page", {"doc_id": "d-17", "page": 2})]  # read_page is a case tool: not in this session
+    _, model, mcp = await talk_with(tuned(prefetch=prefetch, repeat_answer="x", repeat_across_turns=True), script, "One?", "Two?")
+    assert [c.name for c in mcp.calls] == ["read_clause"]  # once, in the first turn
+    later = model.requests[-1].contents  # the second turn still has the first turn's prefetched result, as a function response
+    assert any(p.function_response and QUOTE in str(p.function_response.response) for c in later for p in c.parts or [])
+
+
+async def test_a_call_made_in_an_earlier_turn_is_not_sent_again_and_the_model_is_told():
+    script = [READ, say_json(GOOD), READ, say_json(GOOD)]
+    texts, model, mcp = await talk_with(tuned(repeat_answer="Already read.", repeat_across_turns=True), script, "One?", "Two?")
+    assert len(mcp.calls) == 1 and all(sse(t)[-2]["type"] == "message" for t in texts)
+    second = next(r for r in model.requests[2:] if "Two?" in first_message_of_turn(r, "Two?"))
+    assert "Already read earlier in this chat" in first_message_of_turn(second, "Two?")
+
+
+def first_message_of_turn(request, marker: str) -> str:
+    return next(("".join(p.text or "" for p in c.parts or []) for c in request.contents
+                 if c.role == "user" and any(marker in (p.text or "") for p in c.parts or [])), "")
+
+
+async def test_status_events_say_what_the_turn_is_doing_and_are_off_by_default():
+    [text], _, _ = await talk_with(tuned(status_events=True), [READ, say_json(GOOD)], "Hi")
+    events = sse(text)
+    stages = [e["stage"] for e in events if e["type"] == "status"]
+    assert stages == ["understanding", "searching", "checking"]
+    assert events.index(next(e for e in events if e["type"] == "message")) > max(i for i, e in enumerate(events) if e["type"] == "status")
+    assert all(e["seconds"] >= 0 for e in events if e["type"] == "status")
+    [plain], _, _ = await talk_with(tuned(), [READ, say_json(GOOD)], "Hi")
+    assert not [e for e in sse(plain) if e["type"] == "status"]
+
+
+async def test_a_forced_answer_shows_as_writing():
+    script = [READ, call_tool("read_clause", anchor="E-S25:v3:c1", extra=1), say_json(GOOD)]
+    [text], _, _ = await talk_with(tuned(status_events=True, soft_rounds=2, force_answer=True), script, "Hi")
+    assert [e["stage"] for e in sse(text) if e["type"] == "status"] == ["understanding", "searching", "writing", "checking"]
+
+
+class SlowFirst(BaseLlm):
+    """Answers after `delays[i]` seconds on its i-th call (the last delay repeats); counts the calls it started."""
+
+    delays: list[float]
+    started: int = 0
+
+    async def generate_content_async(self, llm_request, stream: bool = False):
+        delay = self.delays[min(self.started, len(self.delays) - 1)]
+        self.started += 1
+        await asyncio.sleep(delay)
+        yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text=f"after {delay}")]))
+
+
+async def answer_of(model: TimedModel) -> str:
+    return [r async for r in model.generate_content_async(None)][0].content.parts[0].text
+
+
+async def test_a_hedged_call_takes_the_second_answer_when_the_first_stalls():
+    inner = SlowFirst(model="m", delays=[5.0, 0.01])
+    started = time.monotonic()
+    assert await answer_of(TimedModel(model="m", inner=inner, seconds=2.0, hedge_seconds=0.1)) == "after 0.01"
+    assert inner.started == 2 and time.monotonic() - started < 1.0
+
+
+async def test_a_quick_call_is_not_hedged_and_a_slow_one_still_wins_if_first():
+    inner = SlowFirst(model="m", delays=[0.01])
+    assert await answer_of(TimedModel(model="m", inner=inner, seconds=2.0, hedge_seconds=0.5)) == "after 0.01" and inner.started == 1
+    inner = SlowFirst(model="m", delays=[0.15, 5.0])
+    assert await answer_of(TimedModel(model="m", inner=inner, seconds=2.0, hedge_seconds=0.1)) == "after 0.15" and inner.started == 2
+
+
+async def test_two_stalled_calls_end_in_a_timeout_within_the_old_limit():
+    inner = SlowFirst(model="m", delays=[5.0])
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        await answer_of(TimedModel(model="m", inner=inner, seconds=0.2, hedge_seconds=0.1))
+    assert inner.started == 2 and time.monotonic() - started < 0.6  # seconds x attempts = 0.4
+
+
+async def test_a_model_error_is_raised_not_hidden_by_the_hedge():
+    class Broken(BaseLlm):
+        async def generate_content_async(self, llm_request, stream: bool = False):
+            raise ValueError("bad request")
+            yield  # pragma: no cover
+
+    with pytest.raises(ValueError, match="bad request"):
+        await answer_of(TimedModel(model="m", inner=Broken(model="m"), seconds=1.0, hedge_seconds=0.5))

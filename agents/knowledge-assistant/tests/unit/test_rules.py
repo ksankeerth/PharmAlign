@@ -120,3 +120,26 @@ def test_the_agent_asks_for_the_controls_a_looping_model_needs():
     assert SPEC.keepalive_seconds and SPEC.keepalive_seconds <= 15  # the server gives up after 60 s of silence
     assert SPEC.thinking_level == "low" and SPEC.soft_seconds and SPEC.soft_rounds and SPEC.repeat_answer
     assert SPEC.turn_seconds <= 80 and SPEC.soft_seconds < SPEC.turn_seconds  # answers or fails inside the target, well under 90 s
+    assert SPEC.soft_rounds <= 3 and SPEC.force_answer  # 3 steps of tools, then an answer with function calling off
+    assert SPEC.model_call_seconds and 2 * SPEC.model_call_seconds < SPEC.turn_seconds  # a stalled call and its retry leave time to answer
+
+
+def test_a_case_turn_prefetches_the_findings_and_the_check_it_is_about():
+    from pharmalign_contracts.agents.knowledge_assistant import SESSION_EXAMPLE, SessionCreate, TurnRequest
+
+    from app.agent import prefetch
+
+    case = SessionCreate.model_validate({**SESSION_EXAMPLE, "case_id": "CASE-1045"})
+    knowledge = SessionCreate.model_validate({**SESSION_EXAMPLE, "case_id": None})
+    ask = lambda text, focus=None: TurnRequest.model_validate({"message": text, **({"focus": {"check_id": focus}} if focus else {})})
+    assert prefetch(knowledge, ask("Why is QUAL-03 held?")) == []
+    assert prefetch(case, ask("What blocks promotion?")) == [("get_findings", {})]
+    assert prefetch(case, ask("Why is qual-03 held on CASE-1045?")) == [
+        ("get_findings", {}), ("get_check", {"check_id": "QUAL-03"}), ("get_run_trace", {"check_id": "QUAL-03"})]
+    calls = prefetch(case, ask("Compare QUAL-03, SAME-01 and LBL-02", focus="SAME-01"))
+    assert [a["check_id"] for _, a in calls[1:]] == ["SAME-01", "SAME-01", "QUAL-03", "QUAL-03"]  # the focus first, at most two checks
+
+
+def test_the_agent_reuses_reads_and_shows_its_progress():
+    assert SPEC.prefetch and SPEC.repeat_across_turns and SPEC.repeat_answer and SPEC.status_events
+    assert SPEC.hedge_seconds and SPEC.hedge_seconds < SPEC.model_call_seconds
