@@ -24,3 +24,8 @@ variable "env" {
   type        = map(string)
   default     = {}
 }
+
+variable "min_instances" {
+  type    = number
+  default = 0
+}

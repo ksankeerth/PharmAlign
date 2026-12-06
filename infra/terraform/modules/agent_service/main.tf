@@ -19,7 +19,7 @@ resource "google_cloud_run_v2_service" "agent" {
 
     # A run goes on in the background between the server's polls, so CPU stays on while an instance is up.
     scaling {
-      min_instance_count = 0
+      min_instance_count = var.min_instances
       max_instance_count = var.max_instances
     }
     max_instance_request_concurrency = 8

@@ -161,3 +161,9 @@ variable "db_deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "agent_min_instances" {
+  description = "Agent instances kept running, by agent name, e.g. { \"knowledge-assistant\" = 1 }. Agents not listed stop when idle. Each one kept running is billed all the time (CPU stays on)."
+  type        = map(number)
+  default     = {}
+}

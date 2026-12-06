@@ -44,6 +44,7 @@ module "agent" {
   mcp_url         = "${local.server_url}/mcp"
   invoker_member  = "serviceAccount:${google_service_account.server.email}"
   max_instances   = var.agent_max_instances
+  min_instances   = lookup(var.agent_min_instances, each.value, 0)
   memory          = var.agent_memory
   telemetry       = var.agents_telemetry
   env             = lookup(local.agent_env, each.value, {})
