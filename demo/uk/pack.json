@@ -85,6 +85,7 @@
         "WATCH-01",
         "QUAL-03",
         "QUAL-07",
+        "QUAL-08",
         "LBL-02",
         "PV-01",
         "PV-02"
@@ -180,6 +181,7 @@
        "check_ids": [
         "QUAL-03",
         "QUAL-07",
+        "QUAL-08",
         "LBL-02",
         "PV-01",
         "PV-02"
@@ -391,7 +393,10 @@
    },
    "local_practice": false,
    "case_types": [],
-   "product_types": [],
+   "product_types": [
+    "generic",
+    "generic_oral_liquid"
+   ],
    "routes": [],
    "reads": [
     "3.2.P.8"
@@ -433,6 +438,80 @@
    "waive_by": "decision_maker",
    "id": "QUAL-07",
    "question": "Is long-term stability data given at 25 C / 60% RH for 12 months (the general case)?",
+   "stage": "knowledge",
+   "method": "typed",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "G-01",
+    "clause": "2.2. Drug Product"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [
+    "new_active_substance_refrigerated"
+   ],
+   "routes": [],
+   "reads": [
+    "3.2.P.8"
+   ],
+   "profile": null,
+   "extract": [
+    {
+     "key": "long_term_temp_c",
+     "description": "Long-term storage temperature",
+     "value_type": "number",
+     "unit": "C",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "long_term_months",
+     "description": "Months of long-term data",
+     "value_type": "number",
+     "unit": "months",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_temp_c",
+     "description": "Accelerated storage temperature",
+     "value_type": "number",
+     "unit": "C",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_rh_pct",
+     "description": "Accelerated relative humidity",
+     "value_type": "number",
+     "unit": "%",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_months",
+     "description": "Months of accelerated data",
+     "value_type": "number",
+     "unit": "months",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    }
+   ],
+   "rule": "long_term_temp_c == 5 and long_term_months >= 12 and accelerated_temp_c == 25 and accelerated_rh_pct == 60 and accelerated_months >= 6",
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "decision_maker",
+   "id": "QUAL-08",
+   "question": "For a medicine stored in a refrigerator: is long-term data given at 5 C for 12 months and accelerated data at 25 C / 60% RH for 6 months?",
    "stage": "knowledge",
    "method": "typed",
    "legal_force": "guidance"
