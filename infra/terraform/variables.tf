@@ -167,3 +167,9 @@ variable "agent_min_instances" {
   type        = map(number)
   default     = {}
 }
+
+variable "agent_extra_env" {
+  description = "Settings added to one agent by its name, for one deployment: for example the country the Knowledge Assistant serves."
+  type        = map(map(string))
+  default     = {}
+}

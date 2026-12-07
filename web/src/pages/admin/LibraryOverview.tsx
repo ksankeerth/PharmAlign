@@ -17,10 +17,12 @@ const OTHER_KIND = "Reports, labels and references";
 
 const UAE = /^(uae|dubai|abu dhabi|sharjah)/i;
 const GULF = /^(gcc|arab league|saudi|bahrain|oman|kuwait|qatar)/i;
+const UK = /^(uk|united kingdom)$/i;
 
 function source(j: string): string {
   if (UAE.test(j)) return "UAE, federal and emirates";
   if (GULF.test(j)) return "Gulf and Arab region";
+  if (UK.test(j)) return "United Kingdom";
   if (/^international/i.test(j)) return "International (WHO, ICH and others)";
   return "Other regulators (EU, US, UK and others)";
 }

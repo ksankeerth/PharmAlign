@@ -1,0 +1,31 @@
+[
+{
+"tenant_id": "ws-gb",
+"assessors": [],
+"doc": {
+"id": "CASE-5001",
+"case_type": "new_registration",
+"route": "standard",
+"status": "intake",
+"environment": "simulation",
+"medicine_id": "med-cagrisema",
+"applicant_party_id": "pt-novo-gb",
+"sequence": 1,
+"assigned_to": "p-alex",
+"blocking_checks_open": 0,
+"next_deadline": {
+"$t": 172800
+},
+"created_at": {
+"$t": -12600
+},
+"pack_version_id": "pv-gb-3",
+"kb_snapshot_id": "snap-1b00305d01b0",
+"current_pipeline_run_id": null,
+"current_recommendation_version": null,
+"decision_id": null,
+"clock_running": true,
+"days_used": 0
+}
+}
+]

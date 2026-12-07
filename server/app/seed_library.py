@@ -22,7 +22,8 @@ from .db import make_sessions
 from .knowledge.presets import PRESETS
 from .stores import STORES
 
-TENANT = "ws-ae"
+# The workspace the documents are adopted into. PHARMALIGN_LIBRARY_TENANT=ws-gb loads a UK library; the default stays the UAE.
+TENANT = os.environ.get("PHARMALIGN_LIBRARY_TENANT") or "ws-ae"
 UPLOADER, REVIEWER = "p-jordan", "p-sam"  # two distinct people: nobody approves what they added
 ALWAYS = ("A-01", "A-03", "A-12")
 ARABIC = ("E-S01", "E-S14", "E-S17", "E-S21", "B-06", "A-S06", "E-S08", "E-S09", "E-S18", "E-02", "B-S17", "B-S04", "C-11")
@@ -216,9 +217,11 @@ async def retrieval_check(app, snapshot_id: str) -> dict:
     from .knowledge.embedding import get_embedder
     from .knowledge.retrieval import QUESTION_SETS, run_questions, verdict
     from .knowledge.search import Scope
+    from .seed import _ctx
 
     async with app.state.rt.sessions() as db:
         embedder = get_embedder(app.state.rt.settings)
-        run = await run_questions(db, Scope(TENANT, "AE", snapshot_id, "requirement"), embedder, QUESTION_SETS["core-questions"])
+        country = (await STORES["workspace"].require(_ctx(db, TENANT), TENANT, "Workspace")).country_code
+        run = await run_questions(db, Scope(TENANT, country, snapshot_id, "requirement"), embedder, QUESTION_SETS["core-questions"])
     status, detail = verdict(run, embedder.name)
     return {"status": status, "detail": detail, "hit_at_5": run.document_hit_at_5, "results": [r.model_dump() for r in run.results]}

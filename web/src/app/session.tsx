@@ -7,7 +7,7 @@ import { api, onApiChange } from "../api";
 import type { DemoPerson, Me, View, Workspace, WorkspaceSummary } from "../api/types";
 import { actsAs } from "../lib/roles";
 
-// The UI shows the UAE only. Other workspaces stay on the server.
+// The UI shows the UAE where the deployment has it; a deployment for another country shows its own workspace.
 const UAE_WORKSPACE = "ws-ae";
 
 export interface Session {
@@ -55,8 +55,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       let m = await api.getMe();
       if (m.view === "platform_admin" && m.workspace?.id !== UAE_WORKSPACE) {
-        await api.setSessionWorkspace({ workspace_id: UAE_WORKSPACE });
-        m = await api.getMe();
+        try {
+          await api.setSessionWorkspace({ workspace_id: UAE_WORKSPACE });
+          m = await api.getMe();
+        } catch {
+          // A deployment for another country has no UAE workspace: stay in the one the session has.
+        }
       }
       const [p, w] = await Promise.all([api.listDemoPeople().then((r) => r.items).catch(() => []), loadWorkspaces(m)]);
       if (mine !== latest.current) return;

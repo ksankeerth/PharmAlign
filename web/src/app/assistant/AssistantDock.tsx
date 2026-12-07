@@ -27,6 +27,17 @@ export const STARTERS = [
   "Are vaping liquids with nicotine allowed?",
 ];
 
+/** The same, for a workspace whose library is another country's. Each was asked of that library before it was listed. */
+const STARTERS_BY_WORKSPACE: Record<string, string[]> = {
+  "ws-gb": [
+    "How long is a UK marketing authorisation valid before it must be renewed?",
+    "What storage conditions apply to long-term stability studies for a new medicine?",
+    "Can a company use an FDA or EMA approval to get a UK licence faster?",
+    "Does the qualified person for pharmacovigilance have to live in the UK?",
+    "Are vaping liquids with nicotine allowed?",
+  ],
+};
+
 const NOT_AVAILABLE: Record<string, string> = {
   not_checked: "Not available: this was not checked",
   not_saved: "Not available: no reasoning was saved",
@@ -261,7 +272,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
 
 export function AssistantDock() {
   const { open, setOpen, mode, setMode, scope, chats, updateChat } = useAssistant();
-  const { view } = useSession();
+  const { view, workspace } = useSession();
   const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -338,7 +349,8 @@ export function AssistantDock() {
   };
 
   const caseStarters = subject ? checkStarters(subject.check_id, subject.status) : [];
-  const starters = inCase ? ["What blocks promotion?", ...caseStarters, STARTERS[0]] : STARTERS;
+  const general = STARTERS_BY_WORKSPACE[workspace?.id ?? ""] ?? STARTERS;
+  const starters = inCase ? ["What blocks promotion?", ...caseStarters, general[0]] : general;
 
   return createPortal(
     <div className="overlay overlay-drawer" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>

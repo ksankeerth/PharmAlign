@@ -1,0 +1,624 @@
+{
+ "schema_version": "1",
+ "country_code": "GB",
+ "day_counting": "calendar",
+ "holidays": [],
+ "languages": [
+  "en"
+ ],
+ "decision_body": "Licensing officer (MHRA demonstration)",
+ "licence_validity_years": null,
+ "hot_climate_gap": "none",
+ "source_precedence": [
+  "authority_level",
+  "in_force",
+  "newer"
+ ],
+ "case_types": [
+  {
+   "id": "new_registration",
+   "label": "New registration",
+   "routes": [
+    {
+     "id": "reliance",
+     "label": "Reliance route",
+     "enabled": true,
+     "status_note": "proposed",
+     "reliance_rule": {
+      "trusted_regulators": [
+       "Reference Agency A (synthetic)",
+       "Reference Agency B (synthetic)"
+      ],
+      "match": "any",
+      "max_age_months": 60,
+      "product_types": [
+       "generic"
+      ],
+      "must_be_identical": true,
+      "source": null,
+      "local_practice": true
+     },
+     "published_time": null,
+     "steps": [
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "off",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "submit",
+       "name": "Company submits",
+       "kind": "submit",
+       "role": "applicant_contact"
+      },
+      {
+       "discipline": null,
+       "deadline_days": 10,
+       "day_type": "calendar",
+       "only_if": null,
+       "agent_autonomy": "do_and_report",
+       "check_ids": [
+        "SAFE-01",
+        "DOOR-01",
+        "DOOR-02"
+       ],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "door",
+       "name": "Validation",
+       "kind": "door",
+       "role": "intake_officer"
+      },
+      {
+       "discipline": null,
+       "deadline_days": 60,
+       "day_type": "calendar",
+       "only_if": null,
+       "agent_autonomy": "suggest",
+       "check_ids": [
+        "ROUTE-01",
+        "WATCH-01",
+        "QUAL-03",
+        "QUAL-07",
+        "QUAL-08",
+        "LBL-02",
+        "PV-01",
+        "PV-02"
+       ],
+       "source": "template",
+       "legal_basis": null,
+       "locked": false,
+       "id": "assess",
+       "name": "Assessment",
+       "kind": "work",
+       "role": "assessor"
+      },
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "person_signs",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "decide",
+       "name": "Decision",
+       "kind": "decide",
+       "role": "decision_maker"
+      },
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "do_and_report",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "record",
+       "name": "Update the government record",
+       "kind": "record",
+       "role": "case_manager"
+      }
+     ]
+    },
+    {
+     "id": "standard",
+     "label": "Standard route",
+     "enabled": true,
+     "status_note": null,
+     "reliance_rule": null,
+     "published_time": null,
+     "steps": [
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "off",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "submit",
+       "name": "Company submits",
+       "kind": "submit",
+       "role": "applicant_contact"
+      },
+      {
+       "discipline": null,
+       "deadline_days": 10,
+       "day_type": "calendar",
+       "only_if": null,
+       "agent_autonomy": "do_and_report",
+       "check_ids": [
+        "SAFE-01",
+        "DOOR-01",
+        "DOOR-02"
+       ],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "door",
+       "name": "Validation",
+       "kind": "door",
+       "role": "intake_officer"
+      },
+      {
+       "discipline": null,
+       "deadline_days": 60,
+       "day_type": "calendar",
+       "only_if": null,
+       "agent_autonomy": "suggest",
+       "check_ids": [
+        "QUAL-03",
+        "QUAL-07",
+        "QUAL-08",
+        "LBL-02",
+        "PV-01",
+        "PV-02"
+       ],
+       "source": "template",
+       "legal_basis": null,
+       "locked": false,
+       "id": "assess",
+       "name": "Assessment",
+       "kind": "work",
+       "role": "assessor"
+      },
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "person_signs",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "decide",
+       "name": "Decision",
+       "kind": "decide",
+       "role": "decision_maker"
+      },
+      {
+       "discipline": null,
+       "deadline_days": null,
+       "day_type": "working",
+       "only_if": null,
+       "agent_autonomy": "do_and_report",
+       "check_ids": [],
+       "source": "template",
+       "legal_basis": null,
+       "locked": true,
+       "id": "record",
+       "name": "Update the government record",
+       "kind": "record",
+       "role": "case_manager"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "version": 1,
+   "source": null,
+   "local_practice": true,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "All files"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "hidden_text_pages == 0",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "case_officer",
+   "id": "SAFE-01",
+   "question": "Is every dossier file safe to read, with no hidden or off-page text?",
+   "stage": "safe_to_read",
+   "method": "code",
+   "legal_force": "none"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "UK-06",
+    "clause": "3.2 Submission"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "Module index"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "modules_present >= ['1','2','3','4','5']",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "draft_return_notice",
+   "waive_by": "decision_maker",
+   "id": "DOOR-01",
+   "question": "Are modules 1 to 5 of the eCTD present, with a UK-specific module 1?",
+   "stage": "complete",
+   "method": "code",
+   "legal_force": "binding"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "UK-05",
+    "clause": "6.2 Payments"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "1.2 Fee receipt"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "fee_receipt.valid == true",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "decision_maker",
+   "id": "DOOR-02",
+   "question": "Is the application fee invoice paid, as the MHRA requires once an application is validated?",
+   "stage": "complete",
+   "method": "code",
+   "legal_force": "binding"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "G-01",
+    "clause": "2.1. Drug Substance"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "3.2.P.8"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "document_present('3.2.P.8')",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "draft_return_notice",
+   "waive_by": "decision_maker",
+   "id": "QUAL-03",
+   "question": "Is a finished-product stability report included (Module 3.2.P.8)?",
+   "stage": "complete",
+   "method": "code",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "H-S05",
+    "clause": "3. Reference regulators (RRs)"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [
+    "abridged"
+   ],
+   "reads": [
+    "1.10 Reference approval"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "regulator in trusted_regulators",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "case_officer",
+   "id": "ROUTE-01",
+   "question": "Is the reference approval from an MHRA reference regulator for the International Recognition Procedure?",
+   "stage": "route",
+   "method": "code",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": null,
+   "local_practice": true,
+   "case_types": [],
+   "product_types": [],
+   "routes": [
+    "abridged",
+    "rereview"
+   ],
+   "reads": [
+    "Foreign notices"
+   ],
+   "profile": null,
+   "extract": [],
+   "rule": "open_suspensions == 0 and open_withdrawals == 0",
+   "may_pass_alone": true,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "case_officer",
+   "id": "WATCH-01",
+   "question": "Is the reference approval free of any foreign suspension or withdrawal?",
+   "stage": "route",
+   "method": "code",
+   "legal_force": "none"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "G-01",
+    "clause": "Q1A(R2)"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [
+    "generic",
+    "generic_oral_liquid"
+   ],
+   "routes": [],
+   "reads": [
+    "3.2.P.8"
+   ],
+   "profile": null,
+   "extract": [
+    {
+     "key": "long_term_temp_c",
+     "description": "Long-term storage temperature",
+     "value_type": "number",
+     "unit": "C",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "long_term_rh_pct",
+     "description": "Long-term relative humidity",
+     "value_type": "number",
+     "unit": "%",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "long_term_months",
+     "description": "Months of long-term data",
+     "value_type": "number",
+     "unit": "months",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    }
+   ],
+   "rule": "long_term_temp_c == 25 and long_term_rh_pct == 60 and long_term_months >= 12",
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "decision_maker",
+   "id": "QUAL-07",
+   "question": "Is long-term stability data given at 25 C / 60% RH for 12 months (the general case)?",
+   "stage": "knowledge",
+   "method": "typed",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "G-01",
+    "clause": "2.2. Drug Product"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [
+    "new_active_substance_refrigerated"
+   ],
+   "routes": [],
+   "reads": [
+    "3.2.P.8"
+   ],
+   "profile": null,
+   "extract": [
+    {
+     "key": "long_term_temp_c",
+     "description": "Long-term storage temperature",
+     "value_type": "number",
+     "unit": "C",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "long_term_months",
+     "description": "Months of long-term data",
+     "value_type": "number",
+     "unit": "months",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_temp_c",
+     "description": "Accelerated storage temperature",
+     "value_type": "number",
+     "unit": "C",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_rh_pct",
+     "description": "Accelerated relative humidity",
+     "value_type": "number",
+     "unit": "%",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    },
+    {
+     "key": "accelerated_months",
+     "description": "Months of accelerated data",
+     "value_type": "number",
+     "unit": "months",
+     "look_in": [
+      "3.2.P.8"
+     ]
+    }
+   ],
+   "rule": "long_term_temp_c == 5 and long_term_months >= 12 and accelerated_temp_c == 25 and accelerated_rh_pct == 60 and accelerated_months >= 6",
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "decision_maker",
+   "id": "QUAL-08",
+   "question": "For a medicine stored in a refrigerator: is long-term data given at 5 C for 12 months and accelerated data at 25 C / 60% RH for 6 months?",
+   "stage": "knowledge",
+   "method": "typed",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "UK-11",
+    "clause": "Patient information leaflets (PILs)"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "1.3 Product information"
+   ],
+   "profile": "label_language",
+   "extract": [],
+   "rule": null,
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "look",
+   "waive_by": "case_officer",
+   "id": "LBL-02",
+   "question": "Is the patient leaflet consistent with the SmPC and written in plain English?",
+   "stage": "knowledge",
+   "method": "agent",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "UK-09",
+    "clause": "2. Guidance on the QPPV for UK authorised products"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "1.8 Pharmacovigilance"
+   ],
+   "profile": "safety",
+   "extract": [],
+   "rule": null,
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "case_officer",
+   "id": "PV-01",
+   "question": "Does the marketing authorisation holder name a QPPV and a UK PSMF number?",
+   "stage": "knowledge",
+   "method": "agent",
+   "legal_force": "guidance"
+  },
+  {
+   "version": 1,
+   "source": {
+    "doc_id": "UK-10",
+    "clause": "Establishment of the Marketing Authorisation Holder (MAH)"
+   },
+   "local_practice": false,
+   "case_types": [],
+   "product_types": [],
+   "routes": [],
+   "reads": [
+    "1.2 Establishment licence"
+   ],
+   "profile": "safety",
+   "extract": [],
+   "rule": null,
+   "may_pass_alone": false,
+   "severity": "blocking",
+   "on_fail": "hold_for_officer",
+   "waive_by": "case_officer",
+   "id": "PV-02",
+   "question": "Is the marketing authorisation holder established in the UK or the EU/EEA?",
+   "stage": "knowledge",
+   "method": "agent",
+   "legal_force": "guidance"
+  }
+ ],
+ "notification_rules": [],
+ "final_escalation_holder": "decision_maker",
+ "severity_options": [
+  "info",
+  "review",
+  "urgent"
+ ],
+ "severity_floors": [
+  {
+   "change_type": "suspension",
+   "floor": "urgent"
+  }
+ ],
+ "watch_change_types": [
+  "withdrawal",
+  "suspension",
+  "label_change",
+  "recall",
+  "other"
+ ],
+ "recommendation_options": [
+  "proceed",
+  "hold_ask_company",
+  "hold_officer_review"
+ ],
+ "spot_check_rate": 0.05
+}

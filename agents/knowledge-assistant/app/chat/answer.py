@@ -148,7 +148,7 @@ ARABIC_LINE = (
 
 def system_for(arabic: bool = False) -> str:
     """SYSTEM, or the same rules with the answer in Modern Standard Arabic."""
-    return SYSTEM.replace(ENGLISH_LINE, ARABIC_LINE) if arabic else SYSTEM
+    return SYSTEM.replace(ENGLISH_LINE, country.localise(ARABIC_LINE)) if arabic else SYSTEM
 
 
 def is_home(passage: dict, home: frozenset[str]) -> bool:
