@@ -7,6 +7,8 @@ checked by hand against the library. A question that matches no subject gets the
 import re
 from collections.abc import Sequence
 
+from app.chat import country
+
 # (subject words, questions). The first subject whose words appear in the question wins, so order the narrow ones first.
 TOPICS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
     (re.compile(words, re.IGNORECASE), questions)
@@ -72,6 +74,8 @@ TOPICS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = tuple(
 
 def suggestions_for(parts: Sequence[str]) -> tuple[str, ...]:
     """Up to three questions on the subject of `parts`, or () when no subject matches. Never a question the person just asked."""
+    if country.country() != country.DEFAULT_COUNTRY:
+        return ()  # these questions were checked against the UAE library; elsewhere the general ones apply
     text = " ".join(parts)
     asked = {" ".join(p.casefold().split()).rstrip("?. ") for p in parts}
     for pattern, questions in TOPICS:
