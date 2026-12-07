@@ -47,7 +47,7 @@ module "agent" {
   min_instances   = lookup(var.agent_min_instances, each.value, 0)
   memory          = var.agent_memory
   telemetry       = var.agents_telemetry
-  env             = lookup(local.agent_env, each.value, {})
+  env             = merge(lookup(local.agent_env, each.value, {}), lookup(var.agent_extra_env, each.value, {}))
 
   depends_on = [google_project_service.api, google_artifact_registry_repository.images]
 }
