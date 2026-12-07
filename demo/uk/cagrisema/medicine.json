@@ -1,0 +1,16 @@
+[
+{
+"tenant_id": "ws-gb",
+"doc": {
+"id": "med-cagrisema",
+"name": "CagriSema (cagrilintide 2.4 mg / semaglutide 2.4 mg) solution for injection in pre-filled pen (synthetic case)",
+"substances": [
+"cagrilintide",
+"semaglutide"
+],
+"strength": "2.4 mg / 2.4 mg once weekly",
+"form": "solution for injection in pre-filled pen",
+"product_type": "new_active_substance_refrigerated"
+}
+}
+]
