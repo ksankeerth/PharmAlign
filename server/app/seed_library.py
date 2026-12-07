@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -124,10 +125,24 @@ async def load_library(settings: Settings, files: Optional[dict[str, Optional[Pa
                 previous = doc.json()["latest_version_id"]
                 up = await call("POST", f"/api/v1/documents/{doc_id}/versions", UPLOADER, files={"file": (Path(path).name, Path(path).read_bytes())},
                                 data={"version_label": "Official text"})
-                if up.status_code != 201:
+                stored = re.search(r"as version ([^\s.]+)", up.json().get("detail") or "") if up.status_code == 409 else None
+                retry = None
+                if stored:  # an earlier load stored this file but its trial failed: try that version again
+                    async with app.state.rt.sessions() as db:
+                        from .seed import _ctx
+
+                        versions = await STORES["document_version"].list(_ctx(db, TENANT))
+                    mine = sorted((v for v in versions if v.document_id == doc_id), key=lambda v: v.added_at)
+                    retry = next((v for v in mine if v.id == stored.group(1) and v.review_status == "unreviewed"), None)
+                    if retry:
+                        previous = next((v.id for v in reversed(mine) if v.added_at < retry.added_at), previous)
+                if retry:
+                    version = retry.id
+                elif up.status_code != 201:
                     await skip(doc_id, up.json().get("title", f"upload refused ({up.status_code})"))
                     continue
-                version = up.json()["id"]
+                else:
+                    version = up.json()["id"]
                 profile = profile_for(doc.json()["doc_type"])
                 trial = await call("POST", f"/api/v1/document-versions/{version}/ingest-jobs", UPLOADER, json={"mode": "trial", "profile": profile})
                 job = await finish(trial.json()["id"]) if trial.status_code == 202 else {"status": "failed", "error": trial.text[:200]}
