@@ -1,7 +1,8 @@
 """The fixed texts of the chat, the three example questions, and the contract event for each fixed reply. No model writes any of this."""
+from app.chat import country
 from app.chat.labels import NOT_AVAILABLE_REPLIES, Reply, Route
 
-GREETING = "Hello. I answer questions about UAE medicines regulation from this workspace's regulatory library, and every answer shows its sources. You could ask:"
+GREETING = country.localise("Hello. I answer questions about UAE medicines regulation from this workspace's regulatory library, and every answer shows its sources. You could ask:")
 GREETING_AGAIN = "You're welcome. Ask me anything else about the regulations."
 CLARIFY = "Could you say a bit more about what you'd like to know? For example:"
 SPLIT = "Please ask at most 3 questions at a time, so each answer can show its own sources. Here are your first questions, one at a time:"
