@@ -36,7 +36,7 @@ NATIONAL = {
 # The regional and international documents it adopts from the shared library.
 SHARED = {"ctd_structure": "G-03", "stability_guideline": "E-S25", "labelling_guideline": "E-S06", "pv_guideline": "E-S24", "gmp_guideline": "E-S15", "reliance_guidance": "F-01"}
 # The pack is a copy of the UAE pack, which cites these as well. A pack's source clauses have to resolve in the country's own library, so it adopts them too.
-CITED_BY_THE_COPIED_PACK = ("A-01", "A-03", "B-01", "B-S09", "B-S18")
+CITED_BY_THE_COPIED_PACK = ("A-01", "A-03", "B-01", "B-15", "B-S09", "B-S18", "E-S05")
 
 
 async def add_people(http) -> dict[str, str]:
