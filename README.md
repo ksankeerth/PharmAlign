@@ -60,7 +60,7 @@ The AI team, the review steps and the record are **the same everywhere**. A new 
 
 ## See it for yourself
 
-A working prototype with 20 demo cases, from new application to signed decision. One command, no API key:
+A working prototype with 21 demo cases, from new application to signed decision. One command, no API key:
 
 ```sh
 scripts/dev.sh start     # then open http://localhost:5180

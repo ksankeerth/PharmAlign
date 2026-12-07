@@ -6,5 +6,6 @@
 {"tenant_id":"ws-ae","doc":{"id":"pt-kestrel","name":"Kestrel Generics (synthetic)","kind":"applicant","country":"Example Country","gov_ref":"EST-10112"}},
 {"tenant_id":"ws-ae","doc":{"id":"pt-tallis","name":"Tallis Healthcare (synthetic)","kind":"applicant","country":"Example Country","gov_ref":"EST-10803"}},
 {"tenant_id":"ws-ae","doc":{"id":"pt-meridian","name":"Meridian Biologics (synthetic)","kind":"applicant","country":"Example Country","gov_ref":"EST-10955"}},
-{"tenant_id":"ws-ae","doc":{"id":"pt-plant2","name":"Example Pharma, Plant 2 (synthetic)","kind":"manufacturer","country":"Example Country","gov_ref":"SITE-2207"}}
+{"tenant_id":"ws-ae","doc":{"id":"pt-plant2","name":"Example Pharma, Plant 2 (synthetic)","kind":"manufacturer","country":"Example Country","gov_ref":"SITE-2207"}},
+{"tenant_id":"ws-ae","doc":{"id":"pt-novo","name":"Novo Nordisk A/S (synthetic case)","kind":"applicant","country":"Denmark","gov_ref":"EST-SYN-5001"}}
 ]

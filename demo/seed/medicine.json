@@ -12,5 +12,6 @@
 {"tenant_id":"ws-ae","doc":{"id":"med-ibuprofen","name":"Ibuprofen 400 mg tablets (synthetic)","substances":["ibuprofen"],"strength":"400 mg","form":"film-coated tablet","product_type":"generic"}},
 {"tenant_id":"ws-ae","doc":{"id":"med-clopidogrel","name":"Clopidogrel 75 mg tablets (synthetic)","substances":["clopidogrel"],"strength":"75 mg","form":"film-coated tablet","product_type":"generic"}},
 {"tenant_id":"ws-ae","doc":{"id":"med-sitagliptin","name":"Sitagliptin 100 mg tablets (synthetic)","substances":["sitagliptin"],"strength":"100 mg","form":"film-coated tablet","product_type":"generic"}},
-{"tenant_id":"ws-ae","doc":{"id":"med-rosuva","name":"Rosuvastatin 10 mg tablets (synthetic)","substances":["rosuvastatin"],"strength":"10 mg","form":"film-coated tablet","product_type":"generic"}}
+{"tenant_id":"ws-ae","doc":{"id":"med-rosuva","name":"Rosuvastatin 10 mg tablets (synthetic)","substances":["rosuvastatin"],"strength":"10 mg","form":"film-coated tablet","product_type":"generic"}},
+{"tenant_id":"ws-ae","doc":{"id":"med-cagrisema","name":"CagriSema (cagrilintide 2.4 mg / semaglutide 2.4 mg) solution for injection in pre-filled pen (synthetic case)","substances":["cagrilintide","semaglutide"],"strength":"2.4 mg / 2.4 mg once weekly","form":"solution for injection in pre-filled pen","product_type":"new_active_substance_refrigerated"}}
 ]
