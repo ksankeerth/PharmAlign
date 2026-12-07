@@ -2,7 +2,8 @@
 
 The runner records every tool response of a run in a ToolLog. Rules use it to refuse an anchor
 no tool returned, or a quote that isn't in the text the tool returned at that anchor.
-Text matching follows the server's citation check: NFKC, case folded, punctuation ignored.
+Text matching follows the server's citation check: NFKC, case folded, punctuation ignored, and Arabic spelling variants
+folded the same way (server/app/pipeline/citations.py): diacritics and tatweel dropped, alef and hamza forms, yaa, taa marbuta.
 """
 import json
 import re
@@ -20,11 +21,24 @@ NOT_SOURCES = frozenset({"verify_quote", "compute", "set_model_response"})  # th
 _TOKEN = re.compile(r"(?<![\w.,])-?\d+(?:[.,]\d+)*|\d+(?:[.,]\d+)*|%|[^\W\d_]+")
 _THOUSANDS = re.compile(r"-?\d{1,3}(?:,\d{3})+")
 _DASHES = str.maketrans({c: "-" for c in "‐‑‒–—―−"})
+# the same marks and letters the server folds (ARABIC_MARKS and FOLD in server/app/pipeline/citations.py)
+_ARABIC_MARKS = re.compile("[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]")  # marks, small signs, tatweel
+_ARABIC_FOLD = str.maketrans({
+    "\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0671": "\u0627",  # alef with hamza or madda, wasla -> alef
+    "\u0649": "\u064a", "\u06cc": "\u064a", "\u0626": "\u064a",  # alef maqsura, farsi yaa, yaa with hamza -> yaa
+    "\u0624": "\u0648", "\u0629": "\u0647", "\u06a9": "\u0643", "\u06be": "\u0647",  # waw with hamza, taa marbuta, keheh, heh doachashmee
+    "\u066b": ".", "\u066c": ",", "\u066a": "%",  # Arabic decimal and thousands separators, percent sign
+})
+
+
+def fold_arabic(text: str) -> str:
+    """One spelling for Arabic variants, as the server's citation check folds it. Text without Arabic is unchanged."""
+    return _ARABIC_MARKS.sub("", text).translate(_ARABIC_FOLD)
 
 
 def _clean(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
-    text = "".join(c for c in text if unicodedata.category(c) != "Cf").translate(_DASHES).casefold()
+    text = fold_arabic("".join(c for c in text if unicodedata.category(c) != "Cf")).translate(_DASHES).casefold()
     return "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in text)
 
 

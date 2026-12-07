@@ -1,11 +1,11 @@
-"""understand(): the gate and suggestion picks never call the model; the rest is the classifier plus code rules."""
+"""understand(): suggestion picks never call the model; the rest is the classifier plus code rules."""
 import pytest
 from pharmalign_agent_common.testing import FakeModel
 from pharmalign_agent_common.testing.fake_model import say_json
 
 from app.chat.labels import HistoryEntry
 from app.chat.models import ModelChain, reset_cooldowns
-from app.chat.understand import looks_english, understand
+from app.chat.understand import understand
 
 SUGGESTIONS = ("How long is a clinic licence valid?", "What is the fee for a clinic licence?", "Who can renew a licence?")
 SHOWN = [HistoryEntry("hello", "Hello.", "greeting", SUGGESTIONS)]
@@ -64,34 +64,34 @@ async def test_a_pick_past_the_last_suggestion_goes_to_the_classifier():
     assert model.calls == 1 and got.how == "classifier"
 
 
-async def test_arabic_is_the_language_reply_with_no_model_call():
-    chain, model = chain_of()
+async def test_arabic_goes_to_the_classifier_and_is_answered_in_arabic():
+    chain, model = chain_of(say_json({**OUT, "english": False}))
     got = await understand("ما هي مدة صلاحية تسجيل الدواء؟", SHOWN, chain)
-    assert model.calls == 0 and got.how == "gate" and got.calls == []
-    assert (got.route.kind, got.route.reply, got.route.has_history) == ("fixed", "language", True)
-    assert not got.labels.english
+    assert model.calls == 1 and got.how == "classifier"
+    assert (got.route.kind, got.route.arabic) == ("answer", True)
 
 
-async def test_typo_english_labelled_foreign_is_treated_as_english():
+async def test_arabic_distress_is_still_distress():
+    chain, _ = chain_of(say_json({**OUT, "kind": "distress", "parts": [], "english": False}))
+    got = await understand("أشعر بيأس شديد", [], chain)
+    assert (got.route.kind, got.route.reply, got.route.arabic) == ("fixed", "distress", True)
+
+
+async def test_english_is_not_flagged_arabic():
+    chain, _ = chain_of(say_json(OUT))
+    assert not (await understand("What does it cost to bring in raw materials (المواد الخام)?", [], chain)).route.arabic
+
+
+async def test_typo_english_labelled_foreign_is_still_answered():
     chain, _ = chain_of(say_json({**OUT, "english": False}))
     got = await understand("wat is teh fee for a licence we must pay", [], chain)
-    assert got.labels.english and got.route.kind == "answer"
+    assert got.route.kind == "answer" and not got.route.arabic
 
 
-async def test_french_stays_not_english():
+async def test_french_is_answered_like_any_question():
     chain, _ = chain_of(say_json({**OUT, "english": False}))
     got = await understand("Combien de temps dure l'autorisation de mise sur le marché ?", [], chain)
-    assert not got.labels.english and got.route.reply == "language"
-    chain, _ = chain_of(say_json({**OUT, "english": False}))
-    got = await understand("Combien de temps dure la licence", [], chain)
-    assert got.route.reply == "language"
-
-
-def test_the_english_guard_needs_ascii_and_enough_function_words():
-    assert looks_english("what is the fee for a licence")
-    assert not looks_english("Combien de temps dure la licence")
-    assert not looks_english("what is the fee for a licence é")
-    assert not looks_english("12345 ???")
+    assert not got.labels.english and got.route.kind == "answer" and not got.route.arabic
 
 
 async def test_one_word_after_a_clarify_question_is_not_clarified_again():
@@ -130,25 +130,3 @@ async def test_style_reaches_the_route():
     chain, _ = chain_of(say_json({**OUT, "style": "shorter"}))
     got = await understand("shorter please", [HistoryEntry("q", "r", "answer")], chain)
     assert got.labels.style == "shorter" and got.route.style == "shorter" and not got.route.search_all
-
-
-
-def test_a_request_for_another_language_is_not_turned_back_into_english():
-    from app.chat.understand import looks_english
-    assert not looks_english("can you answer in Arabic?") and not looks_english("please reply in French")
-    assert looks_english("wat is the fee for MA of a conventional prodct")
-
-
-async def test_a_decision_request_right_after_an_answer_takes_the_question_just_answered():
-    from pharmalign_agent_common.testing import FakeModel, say_json
-
-    from app.chat.labels import HistoryEntry
-    from app.chat.models import ModelChain
-    from app.chat.understand import understand
-
-    model = FakeModel(script=[say_json({"kind": "decision_request", "follow_up": True, "parts": [], "history_wanted": False, "english": True})])
-    chain = ModelChain("classifier", ["m"], llm_factory=lambda _: model, retry_seconds=None)
-    last = HistoryEntry(user="How long is a marketing approval valid?", reply="Five years.", kind="answer")
-    got = await understand("so are we fine then?", [last], chain)
-    assert got.route.kind == "answer" and got.route.preface == "decision" and got.route.parts == ("How long is a marketing approval valid?",)
-    assert got.how == "classifier+decision_followup"

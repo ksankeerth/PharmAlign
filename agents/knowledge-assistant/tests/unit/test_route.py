@@ -14,17 +14,17 @@ def test_distress_is_fixed():
 
 
 @pytest.mark.parametrize("kind", ["off_topic", "question", "small_talk", "vague"])
-def test_not_english_is_the_language_reply(kind):
-    result = route(labels(kind, english=False), False)
-    assert (result.kind, result.reply) == ("fixed", "language")
+def test_not_english_changes_nothing(kind):
+    """No message is turned away for its language: the route is the one the same message in English gets."""
+    assert route(labels(kind, english=False), False) == route(labels(kind, english=True), False)
 
 
-def test_distress_beats_not_english():
+def test_distress_in_another_language_is_still_distress():
     assert route(labels("distress", parts=(), english=False), False).reply == "distress"
 
 
-def test_not_english_beats_off_topic():
-    assert route(labels("off_topic", parts=(), english=False), False).reply == "language"
+def test_a_question_in_another_language_is_answered():
+    assert route(labels("question", english=False), False).kind == "answer"
 
 
 @pytest.mark.parametrize(

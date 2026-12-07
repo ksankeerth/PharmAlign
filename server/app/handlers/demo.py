@@ -13,6 +13,7 @@ from ..ops import op
 from ..pipeline import runner as pipeline_runner
 from ..problems import problem
 from ..seed import load_seed, set_resetting
+from ..seed_library import missing_files
 from ..tables import ROW, DemoStateRow, PersonRow
 
 log = logging.getLogger(__name__)
@@ -43,6 +44,14 @@ async def get_demo(req, ctx):
 @op("POST", "/api/v1/demo/reset")
 async def reset_demo(req, ctx):
     # The route is simulation_only, so authz has already refused this anywhere else.
+    # A reset empties the database before the library is loaded. Without the document files it would end with no library at all
+    # (the cloud deployment has none), so it is refused first, before anything is touched.
+    if req.body.with_library and (missing := missing_files()):
+        problem(
+            409, "library_files_missing", "The library files are missing",
+            f"{len(missing)} document files are not on this server ({', '.join(missing[:5])}{'...' if len(missing) > 5 else ''}), "
+            "so a reset with the library would leave it empty. Nothing was changed. Reset without the library, or load the library from a machine that has the files.",
+        )
     claimed = await ctx.db.execute(
         insert(DemoStateRow).values(id=1, with_library=False, resetting=True)
         .on_conflict_do_update(index_elements=["id"], set_={"resetting": True}, where=DemoStateRow.resetting.is_(False))

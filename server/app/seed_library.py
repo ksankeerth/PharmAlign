@@ -53,6 +53,14 @@ def cited_documents(seed_dir: Path) -> list[str]:
     return sorted(found | set(ALWAYS) | set(ARABIC) | set(ALSO))
 
 
+def missing_files(root: Path = None) -> list[str]:  # type: ignore[assignment]
+    """The documents the library seed needs whose file is not under `root` (default: the library folder). Empty when it can load."""
+    from .seed import SEED_DIR
+
+    found = find_files(LIBRARY_DIR if root is None else root, cited_documents(SEED_DIR))
+    return [doc_id for doc_id, path in found.items() if path is None]
+
+
 def all_documents(root: Path) -> list[str]:
     """Every document with a file, for PHARMALIGN_LIBRARY_SCOPE=all. A full load takes hours, so it isn't the default."""
     return sorted({p.name.split("__")[0] for p in root.glob("*/*__*") if p.suffix.lower() in EXTENSIONS})

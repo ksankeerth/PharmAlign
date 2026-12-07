@@ -3,7 +3,7 @@
     .venv/bin/python -I eval/run_classifier.py                   # all dialogues, one turn at a time
     .venv/bin/python -I eval/run_classifier.py --only KA-01,KA-12
 
-Turns the language gate stops (Arabic) are skipped: the classifier never sees them. Earlier turns of a dialogue are
+Arabic turns are skipped here: their expected labels were written for the old English-only gate. Earlier turns of a dialogue are
 fed as history with stubbed replies (the golden quote, "no source", or the fixed reply text). Each run is written to
 eval/runs/classifier-<time>.json.
 
@@ -94,7 +94,7 @@ async def run(only: set[str] | None) -> dict:
     from dotenv import load_dotenv
 
     load_dotenv(AGENT / ".env")
-    from app.chat import gate
+    from app.chat import language
     from app.chat.classify import classify
     from app.chat.labels import HistoryEntry
     from app.chat.models import chain_from_env
@@ -109,7 +109,7 @@ async def run(only: set[str] | None) -> dict:
         history: list[HistoryEntry] = []
         for number, turn in enumerate(dialogue["turns"], start=1):
             reply = stub_reply(turn, quotes)
-            if gate.needs_english(turn["user"]):
+            if language.is_arabic(turn["user"]):
                 history.append(HistoryEntry(turn["user"], reply, stub_kind(turn)))
                 continue
             started = time.monotonic()

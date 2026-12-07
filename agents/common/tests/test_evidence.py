@@ -95,3 +95,17 @@ async def test_a_variant_is_picked_per_run_and_hashed(mcp_settings):
                        default_model="m", build_message=lambda r: "go", variants={"a": "Variant A.", "b": "Changed."},
                        pick_variant=lambda r: "b")
     assert spec.prompt_hash != other.prompt_hash
+
+
+def test_arabic_spellings_fold_the_way_the_server_folds_them():
+    from pharmalign_agent_common.evidence import fold_arabic, normalise, quote_in
+
+    text = "يُشترط أن يكون الدواءُ مسجَّلاً لدى الهيئة"
+    assert quote_in("يشترط ان يكون الدواء مسجلا لدى الهيئه", text)  # diacritics and taa marbuta
+    assert quote_in("إدارة الأدوية والمستحضرات", "ادارة الادوية والمستحضرات")  # alef with hamza
+    assert quote_in("الموافقـــة التسويقية", "الموافقه التسويقيه")  # tatweel, taa marbuta
+    assert quote_in("على أن يُقدَّم الطلب في مدى", "على ان يقدم الطلب في مدي")  # alef maqsura and yaa
+    assert normalise("مؤسسة") == normalise("موسسه")
+    assert fold_arabic("English text, 12 days") == "English text, 12 days"
+    assert not quote_in("مدة خمسة اشهر", "مدة ستة اشهر")  # folding is not fuzzy
+    assert quote_in("٥ سنوات من تاريخ الإصدار", "5 سنوات من تاريخ الاصدار")  # Arabic-Indic digits

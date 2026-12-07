@@ -64,7 +64,7 @@ export function CitationCard({ citation: c, caseId, canOpenNotice }: { citation:
         <span>{whereIn(c)}</span>
         <code className="as-cite-anchor">{c.anchor}</code>
       </div>
-      <blockquote className="as-cite-quote">{emphasiseNumbers(c.quote)}</blockquote>
+      <blockquote className="as-cite-quote" dir="auto">{emphasiseNumbers(c.quote)}</blockquote>
       <SourceLink c={c} caseId={caseId} canOpenNotice={canOpenNotice} />
     </article>
   );

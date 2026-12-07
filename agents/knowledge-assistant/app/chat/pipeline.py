@@ -1,6 +1,6 @@
-"""One knowledge turn, step by step: gate, classify, route, retrieve, answer, check.
+"""One knowledge turn, step by step: classify, route, retrieve, answer, check.
 
-    message -> 0-2 understand() (gate, suggestion pick, classify, route) -> a fixed reply, OR
+    message -> 0-2 understand() (suggestion pick, classify, route) -> a fixed reply, OR
                3 retrieve (search_kb per part) -> nothing found: no_source (no answer model)
                                                -> 4 answer (one model call, no tools) -> 5 check (app/rules.py)
 
@@ -19,7 +19,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -37,7 +37,6 @@ from app.chat import answer as answering
 from app.chat import quotes, topics
 from app.chat.labels import NOT_AVAILABLE_REPLIES, HistoryEntry, Route
 from app.chat.models import AllModelsBusy, ModelCall, ModelChain, ModelFailed, env_seconds
-from app.chat.gate import needs_english
 from app.chat.retrieve import CallTool, Prefetch, Retrieved, can_widen, is_status_question, local_first_on, retrieve, start_prefetch, widen
 from app.chat.understand import picks_suggestion, understand
 from app.rules import check_turn
@@ -124,8 +123,8 @@ def prefetch_on() -> bool:
 
 
 def _maybe_prefetch(held: PipelineSession, message: str, call_tool: CallTool) -> Prefetch | None:
-    """No early search for a message the gate answers or a reply that picks a suggestion: neither searches the message."""
-    if not prefetch_on() or needs_english(message):
+    """No early search for a reply that picks a suggestion: it does not search the message."""
+    if not prefetch_on():
         return None
     last = held.history[-1] if held.history else None
     if last is not None and picks_suggestion(message, last.suggestions):
@@ -167,7 +166,7 @@ async def run_knowledge_turn(
     models: list[ModelCall] = []
     retrieved = Retrieved()
     rec: dict[str, Any] = {
-        "agent_session_id": held.id, "message": request.message, "gate": False, "kind": None, "follow_up": None,
+        "agent_session_id": held.id, "message": request.message, "kind": None, "follow_up": None,
         "parts": [], "history_wanted": False, "english": None, "fail_open": False, "route": "error",
         "searches": [], "widened": False, "retries": 0, "check_error": None, "citations": [], "answer_model": None,
         "how": None, "found": None, "style": "none", "sources_named": [], "search_all": False, "budget_cut": None,
@@ -200,7 +199,7 @@ async def _run(
     held: PipelineSession, request: TurnRequest, classifier: ModelChain, answerer: ModelChain, call_tool: CallTool,
     models: list[ModelCall], retrieved: Retrieved, rec: dict[str, Any], deadline: float, light: ModelChain | None = None,
 ) -> tuple[list[dict], ErrorEvent | None]:
-    # 0 gate, suggestion pick, 1 classify (fails open, so it never raises), 2 route. The search of the message as written
+    # 0 suggestion pick, 1 classify (fails open, so it never raises), 2 route. The search of the message as written
     # starts now, beside the classifier; step 3 uses it only if the classified turn asks for that same search.
     prefetch = _maybe_prefetch(held, request.message, call_tool)
     rec["_status"]("understanding")
@@ -212,9 +211,6 @@ async def _run(
     rec.update(how=understood.how, style=route.style, sources_named=list(route.sources_named), search_all=route.search_all)
     if route.kind != "answer":
         _let_go(prefetch)
-    if understood.how == "gate":
-        rec.update(gate=True, route="language")
-        return _fixed(held, request, route), None
     rec.update(
         kind=labels.kind, follow_up=labels.follow_up, parts=list(labels.parts), history_wanted=labels.history_wanted,
         english=labels.english, fail_open=labels.fail_open,
@@ -239,7 +235,7 @@ async def _run(
         return [], _error("tool_error", "The library search failed. Try again.")
     if retrieved.nothing_found:
         rec["route"] = "no_source"
-        ta = TurnAnswer(events=[answering.no_source_event(retrieved, topics.suggestions_for(route.parts) or replies.SUGGESTIONS)])
+        ta = TurnAnswer(events=[answering.no_source_event(retrieved, _chips(route, topics.suggestions_for(route.parts)) or replies.SUGGESTIONS, route.arabic)])
         return _done(held, request, ta, "no_source"), None
 
     # 4 answer and 5 check; when the model finds no answer in the home sources, widen to the whole library once
@@ -265,7 +261,7 @@ async def _run(
         return [], last.error
     if last.status == "no_source":
         rec["route"] = "no_source"
-        ta = TurnAnswer(events=[answering.no_source_event(retrieved, last.suggestions or topics.suggestions_for(route.parts) or replies.SUGGESTIONS)])
+        ta = TurnAnswer(events=[answering.no_source_event(retrieved, last.suggestions or _chips(route, topics.suggestions_for(route.parts)) or replies.SUGGESTIONS, route.arabic)])
         return _done(held, request, ta, "no_source"), None
     if last.ta is None:
         return [], _error("invalid_output", last.reason or "the answer was refused")
@@ -311,7 +307,7 @@ async def _attempt(
         rec["_status"]("writing")
         since = time.monotonic()
         try:
-            out, result = await answering.answer(route.parts, retrieved, route.history_wanted, answerer, reason, calls=models, style=route.style, deadline=deadline)
+            out, result = await answering.answer(route.parts, retrieved, route.history_wanted, answerer, reason, calls=models, style=route.style, deadline=deadline, arabic=route.arabic)
         except AllModelsBusy:
             return Attempt("error", error=_error("model_unavailable", "The answer model is busy. Try again in a minute."))
         except ModelFailed as failure:
@@ -359,7 +355,7 @@ async def _try_light(
     since = time.monotonic()
     try:
         out, result = await answering.answer(route.parts, retrieved, route.history_wanted, light, None, calls=models, style=route.style,
-                                             deadline=deadline, timeout=answering.LIGHT_TIMEOUT_SECONDS)
+                                             deadline=deadline, timeout=answering.LIGHT_TIMEOUT_SECONDS, arabic=route.arabic)
     except (AllModelsBusy, ModelFailed, ValueError) as failed:
         _took(rec, "answer", since)
         rec["light_result"] = type(failed).__name__
@@ -388,7 +384,7 @@ async def _checked(
     rec: dict[str, Any], calls_before: int, history: bool, hard: bool,
 ) -> TurnAnswer:
     """The answer as it will be streamed, after every check. Raises ValueError with the reason when a check refuses it."""
-    candidate = answering.to_turn_answer(out, retrieved, route.preface, topics.suggestions_for(route.parts), hard=hard)
+    candidate = answering.to_turn_answer(out, retrieved, route.preface, _chips(route, topics.suggestions_for(route.parts)), hard=hard, arabic=route.arabic)
     check_turn(Turn(held.create, request, calls_before), candidate, held.log, history=history)
     # the server checks each quote against its whole document: look at the rest of it, and widen a quote that repeats
     chunks, checks = await quotes.document_chunks(candidate, retrieved.passages, call_tool, held.log)
@@ -400,6 +396,11 @@ async def _checked(
     if problem := answering.citation_problems(candidate, request.message, chunks):
         raise ValueError(problem)
     return candidate
+
+
+def _chips(route: Route, by_topic: Sequence[str]) -> Sequence[str]:
+    """Follow-up questions for a turn the model wrote none for. The topic lists are in English: an Arabic question gets the Arabic three."""
+    return replies.SUGGESTIONS_AR if route.arabic else by_topic
 
 
 def _fixed(held: PipelineSession, request: TurnRequest, route: Route) -> list[dict]:

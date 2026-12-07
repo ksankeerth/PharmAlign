@@ -52,7 +52,7 @@ const STAGE_SHORT: Record<Stage, string> = { understanding: "reading", searching
 /** The answer at body size, as one block. It used to lead with its first sentence in the 34 px serif, which made a short
  * answer look like a heading and could cut a sentence at an abbreviation ("Art. 5"). */
 function FinalText({ text }: { text: string }) {
-  return <p className="as-text">{text}</p>;
+  return <p className="as-text" dir="auto">{text}</p>;
 }
 
 function Suggestions({ items, onAsk, disabled }: { items: string[]; onAsk: (q: string) => void; disabled: boolean }) {
@@ -63,7 +63,7 @@ function Suggestions({ items, onAsk, disabled }: { items: string[]; onAsk: (q: s
         You could also ask
       </span>
       {items.map((s) => (
-        <button key={s} type="button" className="as-chip" onClick={() => onAsk(s)} disabled={disabled}>
+        <button key={s} type="button" className="as-chip" dir="auto" onClick={() => onAsk(s)} disabled={disabled}>
           {s}
         </button>
       ))}
@@ -79,7 +79,7 @@ function NoSourceCard({ event, question, canSeeGaps, onRephrase }: { event: NoSo
   return (
     <section className="as-nosource" aria-label="No source found">
       <p className="as-nosource-head">No source in force answers this.</p>
-      {event.detail ? <p className="as-nosource-detail">{event.detail}</p> : null}
+      {event.detail ? <p className="as-nosource-detail" dir="auto">{event.detail}</p> : null}
       {searched.length ? <p className="sub as-nosource-searched">Searched: {searched.map((q) => `\u201C${q}\u201D`).join(", ")}.</p> : null}
       <details className="as-tried">
         <summary>Searches tried</summary>
@@ -212,7 +212,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
           </Pill>
         )
       ) : null}
-      {final ? <FinalText text={final.text} /> : streamed && !none ? <p className="as-text">{streamed}<span className="as-caret" aria-hidden="true" /></p> : null}
+      {final ? <FinalText text={final.text} /> : streamed && !none ? <p className="as-text" dir="auto">{streamed}<span className="as-caret" aria-hidden="true" /></p> : null}
       {waiting ? <WaitClock since={turn.startedAt ?? Date.now()} inCase={inCase} stage={stage} /> : null}
       {final ? <LawTimeline citations={final.citations} /> : null}
       {final?.citations.length ? (
@@ -236,7 +236,7 @@ function Answer({ turn, caseId, canOpenNotice, canSeeGaps, onAsk, onRephrase, bu
       {others.map((e, i) =>
         e.type === "not_available" ? (
           <Callout key={i} tone="neutral" icon="info" title={NOT_AVAILABLE[e.reason] ?? "Not available"}>
-            {e.detail}
+            <span dir="auto">{e.detail}</span>
           </Callout>
         ) : e.type === "draft_comment" && caseId ? (
           <DraftComment key={i} caseId={caseId} checkResultId={e.check_id} text={e.text} />
@@ -388,7 +388,7 @@ export function AssistantDock() {
           ) : (
             turns.map((t, i) => (
               <div className="as-turn" key={t.id}>
-                <div className="as-ask">{t.message}</div>
+                <div className="as-ask" dir="auto">{t.message}</div>
                 <Answer turn={t} caseId={caseId} canOpenNotice={CASE_VIEWS.includes(view ?? "")} canSeeGaps={GAP_VIEWS.includes(view ?? "")} onAsk={(q) => void send(q)} onRephrase={rephrase} busy={busy} inCase={inCase} latest={i === turns.length - 1} />
               </div>
             ))
@@ -423,6 +423,7 @@ export function AssistantDock() {
             <TextArea
               id="as-question"
               ref={composer}
+              dir="auto"
               data-autofocus
               rows={1}
               placeholder={inCase ? `Ask about ${scope?.caseId}, or about the law` : "Ask about the law or this case"}

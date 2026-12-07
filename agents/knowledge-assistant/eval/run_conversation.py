@@ -4,7 +4,7 @@
     .venv/bin/python -I eval/run_conversation.py --only CV-01,CV-09
 
 Each case gives the earlier turns (user, reply, kind, suggestions) and one new message. understand() reads it as the
-pipeline does (gate, suggestion pick, classifier, English guard, clarify follow-up, route) and the result is scored
+pipeline does (suggestion pick, classifier, clarify follow-up, route) and the result is scored
 against the case's `expect`. Nothing is searched or answered. Each run is written to eval/runs/conversation-<time>.json.
 
 expect keys: kinds (labels.kind in the list), follow_up (when not null), parts (each regex matches the joined parts),

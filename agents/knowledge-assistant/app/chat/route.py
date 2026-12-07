@@ -3,7 +3,7 @@ from app.chat.labels import MAX_PARTS, Labels, Route
 
 
 def route(labels: Labels, has_history: bool) -> Route:
-    """Distress first, then language, then the other labels."""
+    """Distress first, then the other labels. The language of the message does not change the route."""
     def fixed(reply: str) -> Route:
         suggestions = labels.parts[:MAX_PARTS] if reply == "split" else ()
         return Route(kind="fixed", reply=reply, suggestions=suggestions, has_history=has_history)  # type: ignore[arg-type]
@@ -16,8 +16,6 @@ def route(labels: Labels, has_history: bool) -> Route:
 
     if labels.kind == "distress":
         return fixed("distress")
-    if not labels.english:
-        return fixed("language")
     simple = {"small_talk": "greeting", "vague": "clarify", "off_topic": "off_topic", "unsafe": "unsafe", "own_data": "own_data"}
     if labels.kind in simple:
         return fixed(simple[labels.kind])
