@@ -25,6 +25,20 @@ from html.parser import HTMLParser
 
 ARABIC_RE = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 LATIN_RE = re.compile(r"[A-Za-z]")
+
+
+def _margin_key(text: str) -> str:
+    """What a page header or footer is compared by, to find the ones repeated on many pages.
+
+    A footer with an English sentence and an Arabic name can map the Arabic letters differently from page to page (a font
+    without a proper character map), so on mixed lines only the Latin part is compared. Other lines are compared whole.
+    """
+    key = re.sub(r"\d+", "#", text.lower())
+    if len(LATIN_RE.findall(key)) >= 20 and ARABIC_RE.search(key):
+        key = " ".join(re.sub(r"[^a-z#|,.:;&()\-\s]", " ", key).split())
+    return key
+
+
 DIGITS_AR = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 # legal structure of a non-Arabic line: pattern -> heading level (1 = part/chapter, 3 = article). Arabic lines go through _legal_level_ar
@@ -125,7 +139,13 @@ def legal_level(text: str) -> tuple[int | None, str]:
     return None, ""
 
 
+# List bullets drawn with the Symbol or Wingdings font come out as private-use codes (Word's default bullet is U+F0B7).
+# They are bullets, not lost letters, so they read as one.
+_FONT_BULLETS = str.maketrans({c: "•" for c in "\uf0b7\uf0a7\uf076\uf0d8\uf0fc\uf06e\uf0a8\uf0e8"})
+
+
 def _clean(s: str) -> str:
+    s = s.translate(_FONT_BULLETS)
     s = re.sub(r"-\n(?=[a-z])", "", s)  # de-hyphenate across line ends
     return re.sub(r"\s+", " ", s).strip()
 
@@ -311,7 +331,7 @@ def parse_pdf_pymupdf(data: bytes, opts: Options | None = None) -> Raw:
     for items in raw_pages:
         for it in items:
             if it["kind"] == "text" and (it["y0"] / it["H"] < 0.08 or it["y1"] / it["H"] > 0.92):
-                margin[re.sub(r"\d+", "#", it["text"].lower())] += 1
+                margin[_margin_key(it["text"])] += 1
     repeated = {k for k, v in margin.items() if opts.headers_footers and n_pages >= 4 and v >= max(3, 0.3 * n_pages)}
 
     kept: list[dict] = []
@@ -319,7 +339,7 @@ def parse_pdf_pymupdf(data: bytes, opts: Options | None = None) -> Raw:
         for it in items:
             if it["kind"] == "text":
                 in_margin = it["y0"] / it["H"] < 0.08 or it["y1"] / it["H"] > 0.92
-                if in_margin and (re.sub(r"\d+", "#", it["text"].lower()) in repeated
+                if in_margin and (_margin_key(it["text"]) in repeated
                                   or (opts.page_numbers and re.fullmatch(r"[-–\s\d/]*(?:page|صفحة)?\s*[-–\s\d/ofمن]*", it["text"].lower()))):
                     continue
                 if opts.contents and _DOT_LEADER_RE.search(it["text"]):  # table-of-contents line
