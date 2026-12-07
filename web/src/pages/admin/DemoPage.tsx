@@ -6,6 +6,7 @@ import type { DemoPerson, DemoStatus, WorkspaceSummary } from "../../api/types";
 import { Button, Callout, Checkbox, ConfirmModal, EmptyState, ErrorState, PageHeader, Skeleton, useToast } from "../../components";
 import { homeFor } from "../../app/navigation";
 import { useSession } from "../../app/session";
+import { canResetDemo } from "../../lib/deployment";
 import { formatRelative } from "../../lib/format";
 import { VIEW_LABEL } from "../../lib/labels";
 import "./admin.css";
@@ -88,9 +89,12 @@ export default function DemoPage() {
         title="Demo"
         subtitle="The demo data, and the people you can view the app as. Everything here is synthetic."
         actions={
-          <Button icon="refresh" onClick={() => { setWithLibrary(true); setOpen(true); }} disabled={waiting}>
-            Reset the demo…
-          </Button>
+          // Only where the document files are: a reset on the cloud deployment would empty the library and could not load it again.
+          canResetDemo() ? (
+            <Button icon="refresh" onClick={() => { setWithLibrary(true); setOpen(true); }} disabled={waiting}>
+              Reset the demo…
+            </Button>
+          ) : undefined
         }
       />
       <div className="dm-page">

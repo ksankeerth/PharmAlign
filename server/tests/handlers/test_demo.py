@@ -89,6 +89,24 @@ async def test_a_reset_loads_the_seed_again(http, engine):
     assert await count_rows(engine, "review_thread", id=thread.json()["id"]) == 0
 
 
+async def test_a_reset_with_the_library_is_refused_when_the_document_files_are_missing(http, engine, monkeypatch):
+    monkeypatch.setattr(demo, "missing_files", lambda: ["A-01", "A-03"])
+    made = await http.post("/api/v1/workspaces", json=NEW_COUNTRY, headers=ADMIN)
+    assert made.status_code == 201, made.text
+    before = await state(engine)
+
+    refused = await http.post("/api/v1/demo/reset", json={"confirm": "RESET", "with_library": True}, headers=ADMIN)
+    assert refused.status_code == 409 and refused.json()["code"] == "library_files_missing"
+    assert "Nothing was changed" in refused.json()["detail"]
+
+    status = (await http.get("/api/v1/demo", headers=ADMIN)).json()
+    assert status["resetting"] is False and made.json()["id"] in [w["id"] for w in status["workspaces"]]  # nothing was emptied
+    assert (await state(engine)).loaded_at == before.loaded_at
+    # a reset without the library is not affected
+    assert (await http.post("/api/v1/demo/reset", json=RESET, headers=ADMIN)).status_code == 202
+    await wait_for_reset(http)
+
+
 async def test_a_reset_expires_the_session_cookies(http):
     http.cookies.set("pharmalign_session", "p-jordan")
     http.cookies.set("pharmalign_workspace", "ws-om")
