@@ -61,7 +61,7 @@ async def test_a_knowledge_only_chat_sees_only_the_knowledge_tools(app, engine):
 
 def test_every_tool_the_contracts_name_is_built():
     assert not_built() == {}
-    assert set(TOOLS) == {t for tools in CONTRACT_TOOLS.values() for t in tools}, "every built tool is named by some contract"
+    assert set(TOOLS) == {t for tools in CONTRACT_TOOLS.values() for t in tools} | set(PIPELINE_TOOLS), "every built tool is named by some contract"
 
 
 def test_no_tool_takes_a_tenant_or_a_case():
