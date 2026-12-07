@@ -69,6 +69,11 @@ def find_files(root: Path, ids: list[str]) -> dict[str, Optional[Path]]:
     return out
 
 
+# Pages to read, for a file where one page breaks the quality gate and holds nothing worth searching.
+# J-02: page 5 is the table of contents, whose dot leaders come out as unreadable characters.
+PAGE_RANGE = {"J-02": "1-4,6-999"}
+
+
 def profile_for(doc_type: str) -> dict:
     preset = next(p for p in PRESETS if p.key == PRESET_FOR.get(doc_type, "guideline"))
     return preset.profile.model_copy(update={"parser": "fast_text"}).model_dump(mode="json")
@@ -144,6 +149,8 @@ async def load_library(settings: Settings, files: Optional[dict[str, Optional[Pa
                 else:
                     version = up.json()["id"]
                 profile = profile_for(doc.json()["doc_type"])
+                if doc_id in PAGE_RANGE:
+                    profile["page_range"] = PAGE_RANGE[doc_id]
                 trial = await call("POST", f"/api/v1/document-versions/{version}/ingest-jobs", UPLOADER, json={"mode": "trial", "profile": profile})
                 job = await finish(trial.json()["id"]) if trial.status_code == 202 else {"status": "failed", "error": trial.text[:200]}
                 if job["status"] != "completed":
