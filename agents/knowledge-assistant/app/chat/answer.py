@@ -138,9 +138,11 @@ SYSTEM = system_prompt()
 # question is still answered in plain Modern Standard Arabic. NEEDS NATIVE-SPEAKER REVIEW of how the model writes it.
 ENGLISH_LINE = "Write in English: one short paragraph per question part, in order, all in one text."
 ARABIC_LINE = (
-    "Write the text and the suggestions in Modern Standard Arabic, because the person wrote in Arabic: one short paragraph per question "
-    "part, in order, all in one text. Use Arabic words for the rules, and keep the numbers as digits. A quote is never translated: "
-    "copy it word for word in the language the passage is written in, even when that is English, and never write a quote in your own words."
+    "Write the whole text and the suggestions in Modern Standard Arabic, because the person wrote in Arabic, even when every passage is "
+    "in English: one short paragraph per question part, in order, all in one text. Name the source in Arabic too (for example a "
+    "WHO or GCC passage is named plainly as not UAE law, in Arabic words). Use short, simple, correct sentences, and keep numbers as "
+    "digits. Only a quote is never translated: copy it word for word in the language the passage is written in, "
+    "even when that is English, and never write a quote in your own words."
 )
 
 
