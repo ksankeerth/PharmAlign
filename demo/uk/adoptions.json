@@ -1,0 +1,219 @@
+[
+ {
+  "document_id": "UK-01",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 1,
+  "notes": "UK Government (legislation.gov.uk), law."
+ },
+ {
+  "document_id": "UK-02",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 1,
+  "notes": "UK Government (legislation.gov.uk), law."
+ },
+ {
+  "document_id": "UK-03",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 1,
+  "notes": "UK Government (legislation.gov.uk), law."
+ },
+ {
+  "document_id": "UK-04",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 1,
+  "notes": "UK Parliament (legislation.gov.uk), law."
+ },
+ {
+  "document_id": "UK-05",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, procedure."
+ },
+ {
+  "document_id": "UK-06",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, procedure."
+ },
+ {
+  "document_id": "UK-07",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, procedure."
+ },
+ {
+  "document_id": "UK-08",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-09",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-10",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-11",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-12",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-13",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-14",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-15",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-16",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-17",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "Home Office, guideline."
+ },
+ {
+  "document_id": "UK-18",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "Home Office, guideline."
+ },
+ {
+  "document_id": "UK-19",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "Home Office (GOV.UK), web_page."
+ },
+ {
+  "document_id": "UK-20",
+  "adopted": true,
+  "legal_status": "draft",
+  "authority_level": 4,
+  "notes": "Proposals for fees intended from 1 April 2027. The fees in force are in UK-02 and UK-14."
+ },
+ {
+  "document_id": "UK-21",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-22",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, procedure."
+ },
+ {
+  "document_id": "UK-23",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, procedure."
+ },
+ {
+  "document_id": "UK-24",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-25",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-26",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, guideline."
+ },
+ {
+  "document_id": "UK-27",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA, web_page."
+ },
+ {
+  "document_id": "UK-28",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "Drug Safety Update: product safety communication, context for semaglutide questions."
+ },
+ {
+  "document_id": "H-S05",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 2,
+  "notes": "MHRA International Recognition Procedure guidance."
+ },
+ {
+  "document_id": "G-01",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 3,
+  "notes": "ICH guideline the MHRA applies for stability. International, not UK law."
+ },
+ {
+  "document_id": "G-02",
+  "adopted": true,
+  "legal_status": "in_force",
+  "authority_level": 3,
+  "notes": "ICH guideline on pharmacovigilance planning. International, not UK law."
+ }
+]

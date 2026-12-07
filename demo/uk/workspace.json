@@ -1,0 +1,11 @@
+{
+ "name": "United Kingdom",
+ "country_code": "GB",
+ "authority_name": "MHRA (demonstration workspace, not an MHRA system)",
+ "languages": [
+  "en"
+ ],
+ "time_zone": "Europe/London",
+ "day_counting": "calendar",
+ "data_location": "United Kingdom (europe-west2, London)"
+}
