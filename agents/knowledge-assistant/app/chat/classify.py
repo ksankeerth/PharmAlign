@@ -77,9 +77,8 @@ rewritten with that item's own words.
 
 history_wanted - true when the person asks about earlier, old, previous, superseded or repealed law.
 
-english - false only when the message is written in another language, or asks for the answer in another language \
-(Arabic, French...). Typos, abbreviations and missing words are still English. An English sentence that quotes a \
-foreign term is still English.
+english - false when the message is not in English (Arabic, in script or Latin letters, included). It changes no other \
+label: label Arabic by its meaning, like English, and write parts in English.
 
 style - how the person wants the answer written: shorter, simpler, more_detail or bullets. none unless they ask.
 

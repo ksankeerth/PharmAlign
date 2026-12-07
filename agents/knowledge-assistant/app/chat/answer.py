@@ -20,7 +20,7 @@ from app.answer import TurnAnswer
 from app.chat.models import ModelCall, ModelChain, ModelResult, env_seconds
 from app.chat import country
 from app.chat.retrieve import Retrieved, home_countries, is_status_question, searches_tried
-from app.replies import DECISION
+from app.replies import DECISION, DECISION_AR, NO_SOURCE_DETAIL_AR
 
 ANSWER_TIMEOUT_SECONDS = env_seconds("PHARMALIGN_KA_ANSWER_TIMEOUT", 20.0)  # per model attempt
 LIGHT_TIMEOUT_SECONDS = env_seconds("PHARMALIGN_KA_LIGHT_TIMEOUT", 8.0)  # the light try: a slow one goes to the full model
@@ -134,6 +134,21 @@ def system_prompt() -> str:
 
 SYSTEM = system_prompt()
 
+# When the person wrote in Arabic. The instruction names the language by its script and its register, so a Gulf or Latin-letter
+# question is still answered in plain Modern Standard Arabic. NEEDS NATIVE-SPEAKER REVIEW of how the model writes it.
+ENGLISH_LINE = "Write in English: one short paragraph per question part, in order, all in one text."
+ARABIC_LINE = (
+    "Write the text and the suggestions in Modern Standard Arabic, because the person wrote in Arabic: one short paragraph per question "
+    "part, in order, all in one text. Use Arabic words for the rules, and keep the numbers as digits. A quote is never translated: "
+    "copy it word for word in the language the passage is written in, even when that is English, and never write a quote in your own words."
+)
+
+
+def system_for(arabic: bool = False) -> str:
+    """SYSTEM, or the same rules with the answer in Modern Standard Arabic."""
+    return SYSTEM.replace(ENGLISH_LINE, ARABIC_LINE) if arabic else SYSTEM
+
+
 def is_home(passage: dict, home: frozenset[str]) -> bool:
     """The search returns each document's country code as its `jurisdiction`: AE for the UAE, `-` when the library has none."""
     return str(passage.get("jurisdiction") or "").strip().casefold() in home
@@ -206,6 +221,7 @@ async def answer(
     style: str = "none",
     deadline: float | None = None,
     timeout: float | None = None,
+    arabic: bool = False,
 ) -> tuple[AnswerOutput, ModelResult]:
     """One answer-model call. Raises AllModelsBusy, ModelFailed, or a ValidationError when the JSON is bad.
 
@@ -214,7 +230,7 @@ async def answer(
     prompt = build_prompt(parts, retrieved.passages, history_wanted, style)
     if retry_reason:
         prompt += f"\n\nYour previous answer was rejected: {retry_reason}. Answer again, fixing exactly that."
-    result = await chain.generate(system=SYSTEM, prompt=prompt, schema=AnswerOutput, timeout=timeout or ANSWER_TIMEOUT_SECONDS, calls=calls, deadline=deadline)
+    result = await chain.generate(system=system_for(arabic), prompt=prompt, schema=AnswerOutput, timeout=timeout or ANSWER_TIMEOUT_SECONDS, calls=calls, deadline=deadline)
     return AnswerOutput.model_validate_json(result.text), result
 
 
@@ -223,9 +239,9 @@ def clean_suggestions(suggestions: Sequence[str]) -> list[str]:
     return [s for s in cleaned if s][:MAX_SUGGESTIONS]
 
 
-def no_source_event(retrieved: Retrieved, suggestions: Sequence[str]) -> NoSource:
+def no_source_event(retrieved: Retrieved, suggestions: Sequence[str], arabic: bool = False) -> NoSource:
     return NoSource(
-        detail=NO_SOURCE_DETAIL, searches_tried=searches_tried(retrieved), suggestions=clean_suggestions(suggestions)
+        detail=NO_SOURCE_DETAIL_AR if arabic else NO_SOURCE_DETAIL, searches_tried=searches_tried(retrieved), suggestions=clean_suggestions(suggestions)
     )
 
 
@@ -254,15 +270,17 @@ def is_no_source(out: AnswerOutput) -> bool:
     return out.answer == "no_source" or not out.text.strip()
 
 
-def to_turn_answer(out: AnswerOutput, retrieved: Retrieved, preface: str | None, fallback: Sequence[str] = (), hard: bool = False) -> TurnAnswer:
+def to_turn_answer(
+    out: AnswerOutput, retrieved: Retrieved, preface: str | None, fallback: Sequence[str] = (), hard: bool = False, arabic: bool = False,
+) -> TurnAnswer:
     """The contract event for the model's flat output. Raises ValueError (pydantic's too) when it breaks the contract.
 
     `fallback` are the follow-up questions used when the model gave none."""
     if is_no_source(out):
-        return TurnAnswer(events=[no_source_event(retrieved, out.suggestions or fallback)])
+        return TurnAnswer(events=[no_source_event(retrieved, out.suggestions or fallback, arabic)])
     text = strip_anchors(out.text, hard).strip()
     if preface == "decision":
-        text = f"{DECISION} {text}"
+        text = f"{DECISION_AR if arabic else DECISION} {text}"
     citations: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for c in out.citations:  # two parts answered by one passage can cite it twice: keep the first

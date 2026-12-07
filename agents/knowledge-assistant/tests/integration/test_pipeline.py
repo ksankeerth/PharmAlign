@@ -205,7 +205,6 @@ FIXED = [
     ("vague", dict(kind="vague", parts=()), replies.CLARIFY),
     ("distress", dict(kind="distress", parts=()), replies.DISTRESS),
     ("decision", dict(kind="decision_request", parts=()), replies.DECISION_EXAMPLES),
-    ("language", dict(english=False), replies.LANGUAGE),
     ("split", dict(parts=["one a?", "two b?", "three c?", "four d?"]), replies.SPLIT),
     ("off_topic", dict(kind="off_topic", parts=()), replies.OFF_TOPIC),
     ("unsafe", dict(kind="unsafe", parts=()), replies.UNSAFE),
@@ -232,12 +231,50 @@ async def test_a_second_greeting_thanks_instead_of_introducing():
     assert "hello" in prompt and replies.GREETING[:40] in prompt  # the history reaches the classifier
 
 
-async def test_arabic_gets_the_language_reply_before_any_model_is_called():
-    async with pipe([], []) as p:
-        events = await ask(p, "ما هي مدة صلاحية تسجيل الدواء؟")
-    assert message_of(events)["text"] == replies.LANGUAGE
-    assert p.kinds(events)[-1] == "message"  # no model call, no search, so no usage event
-    assert p.classifier.calls == 0 and p.answerer.calls == 0 and p.mcp.calls == []
+ARABIC_Q = "ما هي مدة صلاحية تسجيل الدواء؟"
+ARABIC_FIXED = [
+    ("small_talk", dict(kind="small_talk", parts=()), replies.GREETING_AR),
+    ("vague", dict(kind="vague", parts=()), replies.CLARIFY_AR),
+    ("distress", dict(kind="distress", parts=()), replies.DISTRESS_AR),
+    ("decision", dict(kind="decision_request", parts=()), replies.DECISION_EXAMPLES_AR),
+    ("off_topic", dict(kind="off_topic", parts=()), replies.OFF_TOPIC_AR),
+    ("unsafe", dict(kind="unsafe", parts=()), replies.UNSAFE_AR),
+    ("own_data", dict(kind="own_data", parts=()), replies.OWN_DATA_AR),
+]
+
+
+@pytest.mark.parametrize("name,label,text", ARABIC_FIXED, ids=[f[0] for f in ARABIC_FIXED])
+async def test_an_arabic_message_gets_the_fixed_reply_in_arabic(name, label, text):
+    async with pipe([classified(english=False, **label)], []) as p:
+        events = await ask(p, ARABIC_Q)
+    event = next(e for e in events if e["type"] in ("message", "not_available"))
+    assert (event["text"] if event["type"] == "message" else event["detail"]) == text
+    assert p.mcp.calls == [] and p.answerer.calls == 0
+
+
+async def test_an_arabic_question_is_searched_in_english_and_in_arabic_and_answered_in_arabic():
+    ar_answer = answered("الموافقة التسويقية صالحة لمدة 5 سنوات.", (A_VALID, VALID_QUOTE), suggestions=["متى يجب التجديد؟"])
+    async with pipe([classified(english=False)], [ar_answer]) as p:
+        events = await ask(p, ARABIC_Q)
+    queries = {c.arguments["query"] for c in p.mcp.calls_to("search_kb") if "document_ids" not in c.arguments}
+    assert queries == {VALID_Q, ARABIC_Q}  # the classifier's English question and the person's own words
+    message = message_of(events)
+    assert message["text"].startswith("الموافقة") and message["citations"] == [{"anchor": A_VALID, "quote": VALID_QUOTE}]
+    request = p.answerer.requests[0]
+    assert "Modern Standard Arabic" in request.config.system_instruction and "Write in English" not in request.config.system_instruction
+
+
+async def test_an_english_question_still_gets_the_english_answer_prompt():
+    async with pipe([classified()], [VALID_ANSWER]) as p:
+        await ask(p)
+    assert p.answerer.requests[0].config.system_instruction == SYSTEM
+
+
+async def test_nothing_found_for_an_arabic_question_is_said_in_arabic():
+    async with pipe([classified(parts=["How are drone deliveries regulated?"], english=False)], []) as p:
+        events = await ask(p, "كيف تنظم خدمات التوصيل بالطائرات المسيّرة؟")
+    no_source = next(e for e in events if e["type"] == "no_source")
+    assert no_source["detail"] == replies.NO_SOURCE_DETAIL_AR and no_source["suggestions"] == list(replies.SUGGESTIONS_AR)
 
 
 async def test_a_classifier_that_fails_leaves_the_message_to_be_answered_as_a_question():
@@ -369,29 +406,30 @@ async def test_no_mcp_url_is_refused_for_a_knowledge_session():
 
 async def test_the_turn_log_has_one_line_per_turn_and_never_the_token(tmp_path):
     path = tmp_path / "turns.jsonl"
-    script = [classified(), classified(kind="small_talk", parts=()), classified(parts=["How are drone deliveries regulated?"])]
+    script = [classified(), classified(kind="small_talk", parts=()), classified(parts=["How are drone deliveries regulated?"]),
+              classified(kind="off_topic", parts=())]
     async with pipe(script, [VALID_ANSWER], log_path=path) as p:
         sid = await p.open(False, TOKEN)
         await p.turn(sid, VALID_Q)
         await p.turn(sid, "thanks")
         await p.turn(sid, "Drone deliveries?")
-        await p.turn(sid, "ما هي مدة صلاحية تسجيل الدواء؟")
+        await p.turn(sid, "Tell me a joke")
     text = path.read_text()
     assert TOKEN not in text
     rows = [json.loads(line) for line in text.splitlines()]
-    assert [r["route"] for r in rows] == ["answer", "greeting", "no_source", "language"]
-    keys = {"agent_session_id", "message", "gate", "kind", "follow_up", "parts", "history_wanted", "english", "fail_open",
+    assert [r["route"] for r in rows] == ["answer", "greeting", "no_source", "off_topic"]
+    keys = {"agent_session_id", "message", "kind", "follow_up", "parts", "history_wanted", "english", "fail_open",
             "route", "searches", "widened", "passages", "models", "retries", "check_error", "citations", "answer_model", "ms",
             "how", "found", "style", "sources_named", "search_all", "budget_cut", "steps_ms", "prefetch", "answer_tier"}
     assert all(set(r) == keys for r in rows)
-    answer, greeting, nothing, gate = rows
+    answer, greeting, nothing, refused = rows
     assert answer["agent_session_id"] == sid and answer["message"] == VALID_Q and answer["kind"] == "question"
     first = dict(answer["searches"][0])
     assert isinstance(first.pop("ms"), int)
     assert first == {"query": VALID_Q, "purpose": "requirement", "scope": "all", "hits": 1, "documents": ["A-01"]}
     assert set(answer["steps_ms"]) == {"understand", "retrieve", "answer", "check"}
     assert all(isinstance(v, int) and v >= 0 for v in answer["steps_ms"].values())
-    assert gate["steps_ms"] == {"understand": gate["steps_ms"]["understand"]}
+    assert refused["steps_ms"] == {"understand": refused["steps_ms"]["understand"]}
     assert [s["scope"] for s in answer["searches"]] == ["all", "quote_check"]
     assert [m["role"] for m in answer["models"]] == ["classifier", "answer"] and answer["retries"] == 0
     assert set(answer["models"][0]) == {"role", "model", "in", "out", "thought", "ms", "fallback", "error"}
@@ -400,7 +438,7 @@ async def test_the_turn_log_has_one_line_per_turn_and_never_the_token(tmp_path):
     assert nothing["citations"] == [] and nothing["answer_model"] is None
     assert greeting["searches"] == [] and len(greeting["models"]) == 1
     assert nothing["searches"][0]["hits"] == 0 and nothing["searches"][0]["documents"] == []
-    assert gate["gate"] is True and gate["models"] == [] and gate["kind"] is None
+    assert len(refused["models"]) == 1 and refused["kind"] == "off_topic" and refused["searches"] == []
 
 
 async def test_the_turn_log_notes_a_refused_answer_and_the_retry(tmp_path):
@@ -832,10 +870,7 @@ async def test_an_early_search_is_dropped_for_a_greeting_and_leaves_nothing_in_t
     assert row["route"] == "greeting" and row["searches"] == []
 
 
-async def test_no_early_search_for_arabic_or_when_switched_off(monkeypatch):
-    async with pipe([], []) as p:
-        await ask(p, "ما هي مدة صلاحية تسجيل الدواء؟")
-    assert p.mcp.calls_to("search_kb") == []
+async def test_no_early_search_when_switched_off(monkeypatch):
     monkeypatch.setenv("PHARMALIGN_KA_PREFETCH", "off")
     async with pipe([classified(kind="small_talk", parts=())], []) as p:
         await ask(p, "hello there")

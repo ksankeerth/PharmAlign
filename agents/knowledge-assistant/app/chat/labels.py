@@ -106,3 +106,4 @@ class Route:
     style: Style = "none"  # how the person wants the answer written
     sources_named: tuple[str, ...] = ()  # sources the person named to look in
     search_all: bool = False  # search the whole library at once, not the home country first
+    arabic: bool = False  # the message is written in Arabic script: fixed replies and the answer are in Arabic

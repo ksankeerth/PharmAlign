@@ -84,8 +84,8 @@ def test_example_suggestions_are_short_questions():
 
 
 def test_texts_for_covers_every_reply():
-    assert replies.texts_for("greeting") == (replies.GREETING, replies.GREETING_AGAIN)
-    assert replies.texts_for("decision") == (replies.DECISION_EXAMPLES,)
+    assert replies.texts_for("greeting")[:2] == (replies.GREETING, replies.GREETING_AGAIN)
+    assert replies.texts_for("decision") == (replies.DECISION_EXAMPLES, replies.DECISION_EXAMPLES_AR)
     for reply in REPLIES:
         texts = replies.texts_for(reply)
         assert texts and all(isinstance(t, str) and t for t in texts)
@@ -101,3 +101,19 @@ def test_texts_for_includes_what_fixed_event_sends():
 def test_fixed_event_rejects_an_answer_route():
     with pytest.raises(ValueError):
         replies.fixed_event(Route(kind="answer", parts=("a?",)))
+
+
+@pytest.mark.parametrize("reply", [r for r in REPLIES if r != "language"])
+def test_every_fixed_reply_has_an_arabic_text_the_contract_accepts(reply):
+    english, _ = event_of(fixed(reply, has_history=False))
+    arabic, event = event_of(fixed(reply, arabic=True))
+    assert isinstance(event, (Message, NotAvailable))
+    text = arabic.get("text") or arabic["detail"]
+    assert text != (english.get("text") or english["detail"]) and any("؀" <= c <= "ۿ" for c in text)
+    assert text in replies.texts_for(reply)
+
+
+def test_arabic_greeting_suggests_arabic_questions_and_the_english_ones_are_unchanged():
+    data, _ = event_of(fixed("greeting", arabic=True))
+    assert data["suggestions"] == list(replies.SUGGESTIONS_AR) and len(replies.SUGGESTIONS_AR) == 3
+    assert event_of(fixed("greeting"))[0]["suggestions"] == list(replies.SUGGESTIONS)
